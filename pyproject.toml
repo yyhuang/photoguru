@@ -1,0 +1,19 @@
+[project]
+name = "photoguru"
+version = "0.1.0"
+description = "Fast keyboard-driven photo culling tool"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.138.0",
+    "httpx>=0.28.1",
+    "pillow>=12.2.0",
+    "pywebview>=6.2.1",
+    "uvicorn>=0.49.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.411",
+    "pytest>=9.1.1",
+]
