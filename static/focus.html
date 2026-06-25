@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PhotoGuru</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- Top bar: title, progress, tally -->
+  <header id="topbar">
+    <div id="topbar-left">
+      <a id="back-to-grid" href="/" title="Back to grid (Esc)">‹ Grid</a>
+      <span id="app-title">PhotoGuru</span>
+      <span id="progress">0 / 0 reviewed</span>
+    </div>
+    <div id="tally">
+      <span class="tally-keep"  id="tally-keep">Keep 0</span>
+      <span class="tally-del"   id="tally-del">Delete 0</span>
+      <span class="tally-undec" id="tally-undec">Undecided 0</span>
+    </div>
+  </header>
+
+  <!-- Main focus area -->
+  <main id="focus">
+    <!-- Flash overlay for key feedback -->
+    <div id="flash"></div>
+
+    <!-- Verdict badge (top-right of photo) -->
+    <div id="verdict-badge"></div>
+
+    <!-- Photo frame — two overlapping images for cross-fade -->
+    <div id="photo-frame"></div>
+
+    <!-- Progress bar at bottom of focus area -->
+    <div id="progress-bar-wrap">
+      <div id="progress-bar-fill"></div>
+    </div>
+
+    <!-- Empty state -->
+    <div id="empty-state">
+      <div>No photos found.</div>
+      <div style="font-size:13px">Point PhotoGuru at a folder with JPEG or PNG files.</div>
+    </div>
+  </main>
+
+  <!-- Filename + position (position sits with the progress bar — same concept) -->
+  <div id="filename-bar">
+    <span id="filename"></span>
+    <span id="position">0 / 0</span>
+  </div>
+
+  <!-- Bottom hint bar — populated by JS from keymap -->
+  <footer id="bottombar"></footer>
+
+</div>
+<script src="/app.js"></script>
+</body>
+</html>

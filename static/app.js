@@ -68,12 +68,31 @@ async function loadPhotos() {
     document.getElementById("empty-state").classList.add("visible");
     return;
   }
-  // Resume where you left off: jump to the first still-undecided photo
-  // (keep/delete are persisted; skips are not, so they count as undecided).
-  const firstUndecided = photos.findIndex(p => p.verdict === "undecided");
-  cursor = firstUndecided >= 0 ? firstUndecided : 0;
+  // If we arrived from the grid via double-click (/focus.html?photo=<id>),
+  // open on that exact photo. Otherwise resume where you left off: jump to the
+  // first still-undecided photo (keep/delete are persisted; skips are not, so
+  // they count as undecided).
+  const requested = requestedPhotoIndex();
+  if (requested >= 0) {
+    cursor = requested;
+  } else {
+    const firstUndecided = photos.findIndex(p => p.verdict === "undecided");
+    cursor = firstUndecided >= 0 ? firstUndecided : 0;
+  }
   showPhoto(cursor);
   preloadAhead(cursor);
+}
+
+/**
+ * If the URL carries `?photo=<id>` (set when the grid double-click opens focus),
+ * return the index of that photo in photos[]. Returns -1 when absent/unknown.
+ */
+function requestedPhotoIndex() {
+  const param = new URLSearchParams(window.location.search).get("photo");
+  if (param === null) return -1;
+  const id = Number(param);
+  if (!Number.isFinite(id)) return -1;
+  return photos.findIndex(p => p.id === id);
 }
 
 async function refreshStats() {
@@ -196,6 +215,14 @@ async function onKey(e) {
 
   const key = e.key;
 
+  // Esc returns to the grid home (mirrors the `‹ Grid` back-arrow). Pure
+  // navigation — not a verdict key, so it never touches the shared keymap.
+  if (key === "Escape") {
+    e.preventDefault();
+    window.location.href = "/";
+    return;
+  }
+
   // Determine action from keymap
   let action = null;
   for (const [act, keys] of Object.entries(keymap)) {
@@ -253,14 +280,18 @@ async function doUndo() {
   const resp = await fetch("/api/undo", { method: "POST" });
   if (!resp.ok) return;  // stack empty
   const result = await resp.json();
-  // Update local photo record
-  const p = photos.find(x => x.id === result.photo_id);
-  if (p) {
-    p.verdict = result.verdict;
-    // Navigate back to that photo
-    const idx = photos.indexOf(p);
-    if (idx !== -1) showPhoto(idx);
+  // result.changes is [{photo_id, verdict}, ...] — update each local record
+  let lastIdx = -1;
+  for (const change of result.changes) {
+    const p = photos.find(x => x.id === change.photo_id);
+    if (p) {
+      p.verdict = change.verdict;
+      const idx = photos.indexOf(p);
+      if (idx !== -1) lastIdx = idx;
+    }
   }
+  // For focus-mode: navigate to the last changed photo (single-photo undo = same as before)
+  if (lastIdx !== -1) showPhoto(lastIdx);
   await refreshStats();
 }
 

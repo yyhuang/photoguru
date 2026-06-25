@@ -96,10 +96,14 @@ class TestPhotoStore:
         # Set verdict
         store.set_verdict(photo_id, "keep")
         assert (ph := store.get_photo(photo_id)) is not None and ph["verdict"] == "keep"
-        # Undo should revert to undecided
+        # Undo should revert to undecided — new shape: {"changes": [{photo_id, verdict}]}
         result = store.undo()
         assert result is not None
-        assert result["photo_id"] == photo_id
+        assert "changes" in result
+        assert len(result["changes"]) == 1
+        change = result["changes"][0]
+        assert change["photo_id"] == photo_id
+        assert change["verdict"] == "undecided"
         assert (ph := store.get_photo(photo_id)) is not None and ph["verdict"] == "undecided"
 
     def test_undo_multi_step(self, photo_dir: Path, tmp_path: Path) -> None:
@@ -118,20 +122,90 @@ class TestPhotoStore:
         # Undo most recent: p1 should go back to "keep"
         r1 = store.undo()
         assert r1 is not None
-        assert r1["photo_id"] == p1
+        assert len(r1["changes"]) == 1
+        assert r1["changes"][0]["photo_id"] == p1
         assert (ph := store.get_photo(p1)) is not None and ph["verdict"] == "keep"
 
         # Undo again: p2 should go back to "undecided"
         r2 = store.undo()
         assert r2 is not None
-        assert r2["photo_id"] == p2
+        assert len(r2["changes"]) == 1
+        assert r2["changes"][0]["photo_id"] == p2
         assert (ph := store.get_photo(p2)) is not None and ph["verdict"] == "undecided"
 
         # Undo again: p1 back to "undecided"
         r3 = store.undo()
         assert r3 is not None
-        assert r3["photo_id"] == p1
+        assert len(r3["changes"]) == 1
+        assert r3["changes"][0]["photo_id"] == p1
         assert (ph := store.get_photo(p1)) is not None and ph["verdict"] == "undecided"
+
+    def test_set_verdicts_batch_apply(self, photo_dir: Path, tmp_path: Path) -> None:
+        db_path = tmp_path / "test.db"
+        store = PhotoStore(str(db_path))
+        source = LocalFolderSource(str(photo_dir))
+        for r in source.scan():
+            store.upsert_photo(r)
+        photos = store.list_photos()
+        id1 = photos[0]["id"]
+        id2 = photos[1]["id"]
+        store.set_verdicts([id1, id2], "delete")
+        assert store.get_photo(id1)["verdict"] == "delete"  # type: ignore[index]
+        assert store.get_photo(id2)["verdict"] == "delete"  # type: ignore[index]
+
+    def test_set_verdicts_batch_undo_reverts_group(self, photo_dir: Path, tmp_path: Path) -> None:
+        db_path = tmp_path / "test.db"
+        store = PhotoStore(str(db_path))
+        source = LocalFolderSource(str(photo_dir))
+        for r in source.scan():
+            store.upsert_photo(r)
+        photos = store.list_photos()
+        id1 = photos[0]["id"]
+        id2 = photos[1]["id"]
+        store.set_verdicts([id1, id2], "delete")
+        result = store.undo()
+        assert result is not None
+        assert "changes" in result
+        assert len(result["changes"]) == 2
+        # Both should be reverted to undecided
+        assert store.get_photo(id1)["verdict"] == "undecided"  # type: ignore[index]
+        assert store.get_photo(id2)["verdict"] == "undecided"  # type: ignore[index]
+
+    def test_set_verdicts_mixed_prior_verdicts_restored(self, photo_dir: Path, tmp_path: Path) -> None:
+        db_path = tmp_path / "test.db"
+        store = PhotoStore(str(db_path))
+        source = LocalFolderSource(str(photo_dir))
+        for r in source.scan():
+            store.upsert_photo(r)
+        photos = store.list_photos()
+        id1 = photos[0]["id"]
+        id2 = photos[1]["id"]
+        # Give them different prior verdicts
+        store.set_verdict(id1, "keep")
+        store.set_verdict(id2, "undecided")  # stays undecided (explicit)
+        # Discard those undo entries and set batch
+        store._undo_stack.clear()
+        store.set_verdicts([id1, id2], "delete")
+        result = store.undo()
+        assert result is not None
+        changes = {c["photo_id"]: c["verdict"] for c in result["changes"]}
+        assert changes[id1] == "keep"
+        assert changes[id2] == "undecided"
+        assert store.get_photo(id1)["verdict"] == "keep"  # type: ignore[index]
+        assert store.get_photo(id2)["verdict"] == "undecided"  # type: ignore[index]
+
+    def test_set_verdicts_missing_id_raises_key_error(self, photo_dir: Path, tmp_path: Path) -> None:
+        db_path = tmp_path / "test.db"
+        store = PhotoStore(str(db_path))
+        source = LocalFolderSource(str(photo_dir))
+        for r in source.scan():
+            store.upsert_photo(r)
+        photos = store.list_photos()
+        id1 = photos[0]["id"]
+        with pytest.raises(KeyError):
+            store.set_verdicts([id1, 99999], "delete")
+        # State must be unchanged (id1 still undecided)
+        assert store.get_photo(id1)["verdict"] == "undecided"  # type: ignore[index]
 
     def test_undo_empty_stack_returns_none(self, tmp_path: Path) -> None:
         db_path = tmp_path / "test.db"

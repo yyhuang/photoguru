@@ -17,7 +17,8 @@ def _dict_row(cursor: sqlite3.Cursor, row: tuple[Any, ...]) -> dict[str, Any]:
 class PhotoStore:
     def __init__(self, db_path: str) -> None:
         self._path = db_path
-        self._undo_stack: list[dict[str, Any]] = []
+        # Each entry is a GROUP: list[{photo_id, prev_verdict}]
+        self._undo_stack: list[list[dict[str, Any]]] = []
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
@@ -88,34 +89,61 @@ class PhotoStore:
     def set_verdict(self, photo_id: int, verdict: str) -> None:
         if verdict not in VERDICTS:
             raise ValueError(f"Invalid verdict: {verdict!r}")
-        # Save current state for undo
+        # Save current state for undo as a group of one
         current = self.get_photo(photo_id)
         if current is None:
             raise KeyError(f"Photo {photo_id} not found")
-        self._undo_stack.append({
+        self._undo_stack.append([{
             "photo_id": photo_id,
             "prev_verdict": current["verdict"],
-        })
+        }])
         self._conn.execute(
             "UPDATE photos SET verdict = ? WHERE id = ?", (verdict, photo_id)
         )
         self._conn.commit()
 
-    def undo(self) -> dict[str, Any] | None:
-        """Pop the undo stack and revert to the previous verdict.
+    def set_verdicts(self, photo_ids: list[int], verdict: str) -> None:
+        """Apply a verdict to multiple photos atomically; one undo group.
 
-        Returns dict with photo_id and the restored photo, or None if stack empty.
+        Raises ValueError for invalid verdict; KeyError if any id is missing.
+        State is only mutated after all ids are validated.
+        """
+        if verdict not in VERDICTS:
+            raise ValueError(f"Invalid verdict: {verdict!r}")
+        # Validate all ids and capture prior verdicts BEFORE mutating anything
+        group: list[dict[str, Any]] = []
+        for photo_id in photo_ids:
+            current = self.get_photo(photo_id)
+            if current is None:
+                raise KeyError(f"Photo {photo_id} not found")
+            group.append({"photo_id": photo_id, "prev_verdict": current["verdict"]})
+        # All valid — apply and push one group entry
+        for entry in group:
+            self._conn.execute(
+                "UPDATE photos SET verdict = ? WHERE id = ?", (verdict, entry["photo_id"])
+            )
+        self._conn.commit()
+        self._undo_stack.append(group)
+
+    def undo(self) -> dict[str, Any] | None:
+        """Pop the undo stack and revert the previous group.
+
+        Returns {"changes": [{photo_id, verdict}, ...]} for the restored group,
+        or None when the stack is empty.
         """
         if not self._undo_stack:
             return None
-        entry = self._undo_stack.pop()
-        photo_id = entry["photo_id"]
-        prev = entry["prev_verdict"]
-        self._conn.execute(
-            "UPDATE photos SET verdict = ? WHERE id = ?", (prev, photo_id)
-        )
+        group = self._undo_stack.pop()
+        changes: list[dict[str, Any]] = []
+        for entry in group:
+            photo_id = entry["photo_id"]
+            prev = entry["prev_verdict"]
+            self._conn.execute(
+                "UPDATE photos SET verdict = ? WHERE id = ?", (prev, photo_id)
+            )
+            changes.append({"photo_id": photo_id, "verdict": prev})
         self._conn.commit()
-        return {"photo_id": photo_id, "verdict": prev}
+        return {"changes": changes}
 
     def get_stats(self) -> dict[str, int]:
         cur = self._conn.execute("""

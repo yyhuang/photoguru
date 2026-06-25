@@ -6,7 +6,17 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
 
 ## Status (2026-06-25)
 - **Phase 1 focus-mode: BUILT & committed.** Keyboard-driven fast-elimination UI.
-- **Still open in Phase 1:** grid mode (range/Shift + drag multiselect, to-delete tray).
+- **Grid mode steps 1–8 BUILT (all of grid mode complete).** `GET /` → grid home
+  (contact sheet + verdict tints); `GET /focus.html` → focus mode (still fully
+  functional). Done: batch verdict (one undo group), grid render, mouse selection
+  (click/shift/⌘/drag), keyboard batch-judging, filter chips, session-only skip
+  dot, **grid↔focus navigation** (dblclick tile → `/focus.html?photo=<id>`;
+  `‹ Grid` back-arrow + Esc return to grid; grid scrolls to first undecided on
+  launch), **size/density slider** (range input in toolbar, CSS `--tile-min` var,
+  persisted via `localStorage`). 82 tests green, pyright clean.
+- **Still open in Phase 1:** general focus-mode feel iteration. Known gap: no
+  keyboard binding to set `undecided` (keymap has none; not invented — touches
+  shared focus keymap; deferred). Grid mode is otherwise complete.
 - **Phase 2 (not started):** auto-detection — blur (OpenCV Laplacian variance),
   burst duplicates (phash + timestamp), screenshots (EXIF/dimension heuristic).
   Eyes-closed deferred (riskiest). Then quarantine→purge, Google Photos source.
@@ -16,7 +26,7 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
   `/Users/yyhuang/Downloads/2024.07.01.SummerCamp0` (268 JPGs, dev set).
 - `uv run python main.py --web [--port N]` — browser mode, no window (for testing).
 - Override scan folder via CLI arg / env var.
-- Tests: `uv run python -m pytest` (43 passing). Types: `uv run pyright` (clean).
+- Tests: `uv run python -m pytest` (82 passing). Types: `uv run pyright` (clean).
 
 ## Project invariants (don't break these)
 - **Files on disk are NEVER touched in current phases.** Verdicts live only in
@@ -46,7 +56,11 @@ grid arrives). `uv`-managed, pytest, Pyright. TDD is mandatory.
 | `src/config.py` | load/save keymap config |
 | `src/app.py` | `create_app()` — FastAPI routes + static mount |
 | `main.py` | ingest → uvicorn thread → pywebview window |
-| `static/{index.html,style.css,app.js}` | focus-mode UI |
+| `static/index.html` | grid home page (contact sheet) |
+| `static/grid.js` | grid logic — render, mouse-select, batch-judge, filter, skip |
+| `static/focus.html` | focus-mode page (moved from index.html) |
+| `static/app.js` | focus-mode logic (key bindings, cross-fade) |
+| `static/style.css` | shared styles — topbar, focus, grid |
 
 ## Data locations (outside repo)
 DB `~/.photoguru/photoguru.db` · thumbs `~/.photoguru/thumbs/` · config `~/.photoguru/config.json`

@@ -1,0 +1,187 @@
+"""Tests for static file serving — grid home + focus.html.
+
+Written BEFORE implementation (Red phase, TDD step 2).
+"""
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src.app import create_app
+from src.store import PhotoStore
+from src.source import LocalFolderSource
+
+
+@pytest.fixture
+def app_client(photo_dir: Path, tmp_path: Path) -> TestClient:
+    """Reuse the same fixture pattern as test_api.py."""
+    db_path = tmp_path / "test.db"
+    thumb_dir = tmp_path / "thumbs"
+    config_path = tmp_path / "config.json"
+    store = PhotoStore(str(db_path))
+    source = LocalFolderSource(str(photo_dir))
+    for r in source.scan():
+        store.upsert_photo(r)
+    app = create_app(store=store, thumb_dir=str(thumb_dir), config_path=str(config_path))
+    return TestClient(app)
+
+
+class TestGridHomePage:
+    def test_root_returns_200(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert resp.status_code == 200
+
+    def test_root_is_html(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert "text/html" in resp.headers["content-type"]
+
+    def test_root_contains_grid_container(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert 'id="grid"' in resp.text
+
+    def test_root_contains_topbar(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert 'id="topbar"' in resp.text
+
+
+class TestFocusPage:
+    def test_focus_returns_200(self, app_client: TestClient) -> None:
+        resp = app_client.get("/focus.html")
+        assert resp.status_code == 200
+
+    def test_focus_is_html(self, app_client: TestClient) -> None:
+        resp = app_client.get("/focus.html")
+        assert "text/html" in resp.headers["content-type"]
+
+    def test_focus_contains_photo_frame(self, app_client: TestClient) -> None:
+        resp = app_client.get("/focus.html")
+        assert 'id="photo-frame"' in resp.text
+
+    def test_focus_contains_topbar(self, app_client: TestClient) -> None:
+        resp = app_client.get("/focus.html")
+        assert 'id="topbar"' in resp.text
+
+
+class TestFilterChips:
+    """Assert the five filter chips are present in the grid home page markup."""
+
+    def test_chip_all(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert 'data-filter="all"' in resp.text
+
+    def test_chip_keep(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert 'data-filter="keep"' in resp.text
+
+    def test_chip_delete(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert 'data-filter="delete"' in resp.text
+
+    def test_chip_undecided(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert 'data-filter="undecided"' in resp.text
+
+    def test_chip_skip(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert 'data-filter="skip"' in resp.text
+
+    def test_all_chip_active_by_default(self, app_client: TestClient) -> None:
+        """The All chip must carry the 'active' class on initial load."""
+        resp = app_client.get("/")
+        # Quick check: the active chip appears before other chips
+        assert 'class="chip active" data-filter="all"' in resp.text
+
+
+class TestStaticAssets:
+    def test_grid_js_served(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert resp.status_code == 200
+
+    def test_app_js_served(self, app_client: TestClient) -> None:
+        resp = app_client.get("/app.js")
+        assert resp.status_code == 200
+
+
+class TestGridFocusNavigation:
+    """Step 7: grid <-> focus navigation + resume-at-undecided on launch.
+
+    No JS runner in the prototype, so behaviour is asserted via served HTML/JS
+    source anchors (matching the convention used for grid steps 2/5) and then
+    verified manually with `uv run python main.py --web`.
+    """
+
+    # --- Focus mode gains a `‹ Grid` back-arrow (returns to grid home) ---
+    def test_focus_has_back_to_grid_element(self, app_client: TestClient) -> None:
+        resp = app_client.get("/focus.html")
+        assert 'id="back-to-grid"' in resp.text
+
+    def test_focus_back_arrow_has_label(self, app_client: TestClient) -> None:
+        resp = app_client.get("/focus.html")
+        assert "‹ Grid" in resp.text  # ‹ Grid
+
+    def test_focus_back_arrow_points_to_grid_home(self, app_client: TestClient) -> None:
+        resp = app_client.get("/focus.html")
+        assert 'href="/"' in resp.text
+
+    # --- grid.js: double-click a tile opens focus on that photo ---
+    def test_grid_js_has_dblclick_handler(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "dblclick" in resp.text
+
+    def test_grid_js_navigates_to_focus_with_photo_param(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "focus.html?photo=" in resp.text
+
+    # --- grid.js: resume-at-undecided scrolls the first undecided tile in view ---
+    def test_grid_js_scrolls_to_first_undecided(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "scrollIntoView" in resp.text
+
+    # --- app.js (focus): reads ?photo= to open on the requested tile ---
+    def test_focus_js_reads_photo_url_param(self, app_client: TestClient) -> None:
+        resp = app_client.get("/app.js")
+        assert "URLSearchParams" in resp.text
+
+    # --- app.js (focus): Esc returns to the grid home ---
+    def test_focus_js_esc_returns_to_grid(self, app_client: TestClient) -> None:
+        resp = app_client.get("/app.js")
+        assert "Escape" in resp.text
+
+
+class TestSizeSlider:
+    """Step 8: tile-size / density slider in the grid toolbar.
+
+    No JS runner in the prototype — behaviour is asserted via served HTML/JS
+    source anchors, then verified manually with `uv run python main.py --web`.
+    """
+
+    # --- index.html: slider element present in toolbar ---
+    def test_grid_home_has_size_slider(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert 'id="size-slider"' in resp.text
+
+    def test_grid_home_slider_is_range_input(self, app_client: TestClient) -> None:
+        resp = app_client.get("/")
+        assert 'type="range"' in resp.text
+
+    # --- grid.js: slider wiring and CSS custom property ---
+    def test_grid_js_references_size_slider(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "size-slider" in resp.text
+
+    def test_grid_js_uses_tile_min_css_var(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "--tile-min" in resp.text
+
+    def test_grid_js_persists_to_localstorage(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "localStorage" in resp.text
+
+    def test_grid_js_has_wire_size_slider_fn(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "wireSizeSlider" in resp.text
+
+    # --- style.css: grid uses the CSS custom property seam ---
+    def test_css_grid_uses_tile_min_var(self, app_client: TestClient) -> None:
+        resp = app_client.get("/style.css")
+        assert "--tile-min" in resp.text

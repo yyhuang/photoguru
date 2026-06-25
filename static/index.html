@@ -22,39 +22,27 @@
     </div>
   </header>
 
-  <!-- Main focus area -->
-  <main id="focus">
-    <!-- Flash overlay for key feedback -->
-    <div id="flash"></div>
-
-    <!-- Verdict badge (top-right of photo) -->
-    <div id="verdict-badge"></div>
-
-    <!-- Photo frame — two overlapping images for cross-fade -->
-    <div id="photo-frame"></div>
-
-    <!-- Progress bar at bottom of focus area -->
-    <div id="progress-bar-wrap">
-      <div id="progress-bar-fill"></div>
+  <!-- Toolbar: filter chips on the left; size slider on the right -->
+  <div id="toolbar">
+    <div id="filter-chips">
+      <button class="chip active" data-filter="all">All</button>
+      <button class="chip" data-filter="keep">Keep</button>
+      <button class="chip" data-filter="delete">Delete</button>
+      <button class="chip" data-filter="undecided">Undecided</button>
+      <button class="chip" data-filter="skip">Skip</button>
     </div>
-
-    <!-- Empty state -->
-    <div id="empty-state">
-      <div>No photos found.</div>
-      <div style="font-size:13px">Point PhotoGuru at a folder with JPEG or PNG files.</div>
+    <div id="size-slider-wrap">
+      <label for="size-slider" id="size-slider-label">Size</label>
+      <input type="range" id="size-slider" min="90" max="280" step="10" value="140">
     </div>
-  </main>
-
-  <!-- Filename + position (position sits with the progress bar — same concept) -->
-  <div id="filename-bar">
-    <span id="filename"></span>
-    <span id="position">0 / 0</span>
   </div>
 
-  <!-- Bottom hint bar — populated by JS from keymap -->
-  <footer id="bottombar"></footer>
+  <!-- Grid contact sheet -->
+  <main id="grid-wrap">
+    <div id="grid"></div>
+  </main>
 
 </div>
-<script src="/app.js"></script>
+<script src="/grid.js"></script>
 </body>
 </html>

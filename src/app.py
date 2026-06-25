@@ -35,6 +35,11 @@ class VerdictRequest(BaseModel):
         return v
 
 
+class BatchVerdictRequest(BaseModel):
+    ids: list[int]
+    verdict: VerdictLiteral
+
+
 def create_app(
     store: PhotoStore,
     thumb_dir: str,
@@ -52,7 +57,7 @@ def create_app(
         return store.list_photos()
 
     # ------------------------------------------------------------------
-    # Verdict
+    # Verdict (single photo)
     # ------------------------------------------------------------------
     @app.post("/api/photos/{photo_id}/verdict")
     def set_verdict(photo_id: int, body: VerdictRequest) -> dict:  # type: ignore[type-arg]
@@ -61,6 +66,17 @@ def create_app(
             raise HTTPException(status_code=404, detail="Photo not found")
         store.set_verdict(photo_id, body.verdict)
         return {"ok": True, "photo_id": photo_id, "verdict": body.verdict}
+
+    # ------------------------------------------------------------------
+    # Batch verdict (multiple photos, one undo group)
+    # ------------------------------------------------------------------
+    @app.post("/api/photos/verdict")
+    def set_verdicts(body: BatchVerdictRequest) -> dict:  # type: ignore[type-arg]
+        try:
+            store.set_verdicts(body.ids, body.verdict)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        return {"ok": True, "ids": body.ids, "verdict": body.verdict}
 
     # ------------------------------------------------------------------
     # Undo

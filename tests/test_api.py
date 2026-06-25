@@ -78,7 +78,10 @@ class TestUndoEndpoint:
         resp = app_client.post("/api/undo")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["photo_id"] == pid
+        # New shape: {"changes": [{photo_id, verdict}]}
+        assert "changes" in data
+        assert len(data["changes"]) == 1
+        assert data["changes"][0]["photo_id"] == pid
         # After undo, verdict should be undecided
         updated = app_client.get("/api/photos").json()
         match = next(p for p in updated if p["id"] == pid)
@@ -87,6 +90,54 @@ class TestUndoEndpoint:
     def test_undo_empty_stack_returns_404(self, app_client: TestClient) -> None:
         resp = app_client.post("/api/undo")
         assert resp.status_code == 404
+
+
+class TestBatchVerdictEndpoint:
+    def test_batch_verdict_sets_all_photos(self, app_client: TestClient) -> None:
+        photos = app_client.get("/api/photos").json()
+        id1 = photos[0]["id"]
+        id2 = photos[1]["id"]
+        resp = app_client.post("/api/photos/verdict", json={"ids": [id1, id2], "verdict": "delete"})
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["ok"] is True
+        assert set(data["ids"]) == {id1, id2}
+        assert data["verdict"] == "delete"
+        # Verify via list
+        updated = app_client.get("/api/photos").json()
+        for p in updated:
+            if p["id"] in (id1, id2):
+                assert p["verdict"] == "delete"
+
+    def test_batch_verdict_invalid_verdict_returns_422(self, app_client: TestClient) -> None:
+        photos = app_client.get("/api/photos").json()
+        pid = photos[0]["id"]
+        resp = app_client.post("/api/photos/verdict", json={"ids": [pid], "verdict": "bogus"})
+        assert resp.status_code == 422
+
+    def test_batch_verdict_nonexistent_id_returns_404(self, app_client: TestClient) -> None:
+        photos = app_client.get("/api/photos").json()
+        pid = photos[0]["id"]
+        resp = app_client.post("/api/photos/verdict", json={"ids": [pid, 99999], "verdict": "keep"})
+        assert resp.status_code == 404
+
+    def test_batch_undo_reverts_all_photos(self, app_client: TestClient) -> None:
+        photos = app_client.get("/api/photos").json()
+        id1 = photos[0]["id"]
+        id2 = photos[1]["id"]
+        app_client.post("/api/photos/verdict", json={"ids": [id1, id2], "verdict": "delete"})
+        resp = app_client.post("/api/undo")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert "changes" in data
+        assert len(data["changes"]) == 2
+        reverted_ids = {c["photo_id"] for c in data["changes"]}
+        assert reverted_ids == {id1, id2}
+        # Verify both are undecided again
+        updated = app_client.get("/api/photos").json()
+        for p in updated:
+            if p["id"] in (id1, id2):
+                assert p["verdict"] == "undecided"
 
 
 class TestStatsEndpoint:
