@@ -4,19 +4,27 @@ A cross-platform (Mac/Windows) photo **culling** tool. Goal: bring back
 *selection* — cull a year's thousands of shots down to a small curated set.
 Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull.md`.
 
-## Status (2026-06-25)
+## Status (2026-06-28)
 - **Phase 1 focus-mode: BUILT & committed.** Keyboard-driven fast-elimination UI.
-- **Grid mode steps 1–8 BUILT (all of grid mode complete).** `GET /` → grid home
-  (contact sheet + verdict tints); `GET /focus.html` → focus mode (still fully
+- **Grid mode steps 1–9 BUILT (all of grid mode complete).** `GET /` → grid home
+  (contact sheet + verdict badges); `GET /focus.html` → focus mode (still fully
   functional). Done: batch verdict (one undo group), grid render, mouse selection
   (click/shift/⌘/drag), keyboard batch-judging, filter chips, session-only skip
   dot, **grid↔focus navigation** (dblclick tile → `/focus.html?photo=<id>`;
   `‹ Grid` back-arrow + Esc return to grid; grid scrolls to first undecided on
   launch), **size/density slider** (range input in toolbar, CSS `--tile-min` var,
-  persisted via `localStorage`). 82 tests green, pyright clean.
+  persisted via `localStorage`), **verdict badge redesign (step 9)**. 89 tests
+  green, pyright clean.
+- **Step 9 verdict badges: BUILT 2026-06-28 (CSS-only).** Color tints replaced by
+  filled corner badges — keep = `✓` in green `#22c55e` circle (photo stays full
+  color); delete = `✕` in red `#ef4444` circle + the thumb recedes
+  (`grayscale(0.8)` + `opacity 0.55`, reject treatment "A"). Both `::after` badges
+  share one geometry block (20px, bottom-right); both `::before` tint overlays
+  removed. Verdict color can no longer blend into warm photos; pile reads
+  "keepers in color vs trash gone gray" at a glance. Tests: `TestVerdictBadges`.
 - **Still open in Phase 1:** general focus-mode feel iteration. Known gap: no
   keyboard binding to set `undecided` (keymap has none; not invented — touches
-  shared focus keymap; deferred). Grid mode is otherwise complete.
+  shared focus keymap; deferred). Grid mode is otherwise feature-complete.
 - **Phase 2 (not started):** auto-detection — blur (OpenCV Laplacian variance),
   burst duplicates (phash + timestamp), screenshots (EXIF/dimension heuristic).
   Eyes-closed deferred (riskiest). Then quarantine→purge, Google Photos source.
@@ -26,7 +34,7 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
   `/Users/yyhuang/Downloads/2024.07.01.SummerCamp0` (268 JPGs, dev set).
 - `uv run python main.py --web [--port N]` — browser mode, no window (for testing).
 - Override scan folder via CLI arg / env var.
-- Tests: `uv run python -m pytest` (82 passing). Types: `uv run pyright` (clean).
+- Tests: `uv run python -m pytest` (89 passing). Types: `uv run pyright` (clean).
 
 ## Project invariants (don't break these)
 - **Files on disk are NEVER touched in current phases.** Verdicts live only in

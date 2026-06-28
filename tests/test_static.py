@@ -185,3 +185,54 @@ class TestSizeSlider:
     def test_css_grid_uses_tile_min_var(self, app_client: TestClient) -> None:
         resp = app_client.get("/style.css")
         assert "--tile-min" in resp.text
+
+
+class TestVerdictBadges:
+    """Step 9 — verdict badge redesign (DECIDED 2026-06-27).
+
+    Color tints replaced by corner icon badges (✓ green circle / ✕ red circle);
+    rejects recede via grayscale. CSS-source anchors, Red phase first.
+    """
+
+    # --- Keep: ✓ in a filled green circle, no green tint overlay ---
+    def test_css_keep_badge_has_check_glyph(self, app_client: TestClient) -> None:
+        resp = app_client.get("/style.css")
+        assert ".grid-tile.keep::after" in resp.text
+        assert 'content: "✓"' in resp.text
+
+    def test_css_keep_badge_is_filled_circle(self, app_client: TestClient) -> None:
+        """Badge is a filled circle so it contrasts on any photo."""
+        resp = app_client.get("/style.css")
+        assert "border-radius: 50%" in resp.text  # circular badge geometry
+        block = resp.text.split('content: "✓"', 1)[1].split("}", 1)[0]
+        assert "#22c55e" in block  # filled green, not a bare colored glyph
+
+    def test_css_green_tint_removed(self, app_client: TestClient) -> None:
+        """The green tint overlay must be gone (badge replaces it)."""
+        resp = app_client.get("/style.css")
+        assert "rgba(34, 197, 94, 0.25)" not in resp.text
+
+    # --- Delete: ✕ in a filled red circle, AND the photo recedes ---
+    def test_css_delete_badge_has_cross_glyph(self, app_client: TestClient) -> None:
+        resp = app_client.get("/style.css")
+        assert ".grid-tile.delete::after" in resp.text
+        assert 'content: "✕"' in resp.text
+
+    def test_css_delete_badge_is_filled_circle(self, app_client: TestClient) -> None:
+        resp = app_client.get("/style.css")
+        assert "border-radius: 50%" in resp.text  # circular badge geometry
+        block = resp.text.split('content: "✕"', 1)[1].split("}", 1)[0]
+        assert "#ef4444" in block  # filled red
+
+    def test_css_delete_thumb_recedes_grayscale(self, app_client: TestClient) -> None:
+        """Reject treatment 'A' — grayscale + dim on the thumb (hue-neutral)."""
+        resp = app_client.get("/style.css")
+        rule = resp.text.split(".grid-tile.delete .grid-thumb", 1)[1]
+        block = rule.split("}", 1)[0]
+        assert "grayscale(" in block
+        assert "opacity" in block
+
+    def test_css_red_tint_removed(self, app_client: TestClient) -> None:
+        """The red tint overlay must be gone (badge + grayscale replace it)."""
+        resp = app_client.get("/style.css")
+        assert "rgba(239, 68, 68, 0.35)" not in resp.text
