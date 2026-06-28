@@ -151,6 +151,18 @@ class TestLandingPage:
         resp = manager_client.get("/landing.js")
         assert "/grid.html" in resp.text
 
+    def test_landing_js_uses_native_folder_picker(self, manager_client: TestClient) -> None:
+        """When running in the pywebview window, the Open button calls the
+        native folder dialog exposed on the JS bridge."""
+        resp = manager_client.get("/landing.js")
+        assert "pywebview" in resp.text
+        assert "pick_folder" in resp.text
+
+    def test_landing_js_falls_back_to_text_input(self, manager_client: TestClient) -> None:
+        """In browser/--web mode there is no bridge, so the typed path is used."""
+        resp = manager_client.get("/landing.js")
+        assert "folder-path" in resp.text
+
 
 class TestGridMoved:
     def test_grid_html_served(self, manager_client: TestClient) -> None:

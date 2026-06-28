@@ -108,12 +108,30 @@ def main() -> None:
 
     try:
         import webview  # type: ignore[import-untyped]
-        webview.create_window(
+
+        class Api:
+            """JS bridge exposed to the landing page as ``window.pywebview.api``."""
+
+            window: "webview.Window | None" = None
+
+            def pick_folder(self) -> str | None:
+                """Open the native folder dialog; return the chosen path or None."""
+                if self.window is None:
+                    return None
+                result = self.window.create_file_dialog(webview.FileDialog.FOLDER)
+                if not result:
+                    return None
+                # create_file_dialog returns a sequence even for a single folder.
+                return result[0]
+
+        api = Api()
+        api.window = webview.create_window(
             "PhotoGuru",
             url,
             width=1280,
             height=900,
             resizable=True,
+            js_api=api,
         )
         webview.start()
     except ImportError:

@@ -109,7 +109,36 @@ async function openLibrary(path) {
   }
 }
 
-$openBtn.addEventListener("click", () => openLibrary($folderPath.value));
+/**
+ * Handle the "Open folder…" button.
+ *
+ * In the native pywebview window a Python bridge (window.pywebview.api) exposes
+ * `pick_folder`, which opens the OS folder dialog and returns the chosen
+ * absolute path. In a plain browser (`--web`) that bridge is absent, so we fall
+ * back to whatever path the user typed into the text field.
+ */
+async function onOpenClick() {
+  const api = window.pywebview && window.pywebview.api;
+  if (api && api.pick_folder) {
+    clearError();
+    let picked = null;
+    try {
+      picked = await api.pick_folder();
+    } catch (e) {
+      showError("Folder picker unavailable.");
+      return;
+    }
+    if (picked) {
+      $folderPath.value = picked;
+      openLibrary(picked);
+    }
+    return;
+  }
+  // Browser fallback: use the typed path.
+  openLibrary($folderPath.value);
+}
+
+$openBtn.addEventListener("click", onOpenClick);
 $folderPath.addEventListener("keydown", (e) => {
   if (e.key === "Enter") openLibrary($folderPath.value);
 });

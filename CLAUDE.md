@@ -34,9 +34,11 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
   + `/api/libraries/open` (photo routes 409 until a library is opened),
   `static/landing.js` + landing `index.html`, grid moved to `static/grid.html`.
   `main.py` always lands first; an optional CLI folder arg pre-opens as a
-  power-user shortcut. **Not built (deferred):** step 5 relink-by-`file_hash` for
-  moved folders, step 6 housekeeping, native folder picker (landing uses a
-  text-input path for now).
+  power-user shortcut. **Native folder picker BUILT** — pywebview `js_api` bridge
+  (`Api.pick_folder` → `create_file_dialog(FileDialog.FOLDER)`) exposed as
+  `window.pywebview.api`; `landing.js` uses it when present, falls back to the
+  text-input path in browser/`--web` mode. **Not built (deferred):** step 5
+  relink-by-`file_hash` for moved folders, step 6 housekeeping.
 - **Still open in Phase 1:** general focus-mode feel iteration. Known gap: no
   keyboard binding to set `undecided` (keymap has none; not invented — touches
   shared focus keymap; deferred). Grid mode is otherwise feature-complete.
