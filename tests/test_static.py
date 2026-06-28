@@ -28,19 +28,19 @@ def app_client(photo_dir: Path, tmp_path: Path) -> TestClient:
 
 class TestGridHomePage:
     def test_root_returns_200(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert resp.status_code == 200
 
     def test_root_is_html(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert "text/html" in resp.headers["content-type"]
 
     def test_root_contains_grid_container(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert 'id="grid"' in resp.text
 
     def test_root_contains_topbar(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert 'id="topbar"' in resp.text
 
 
@@ -66,28 +66,28 @@ class TestFilterChips:
     """Assert the five filter chips are present in the grid home page markup."""
 
     def test_chip_all(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert 'data-filter="all"' in resp.text
 
     def test_chip_keep(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert 'data-filter="keep"' in resp.text
 
     def test_chip_delete(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert 'data-filter="delete"' in resp.text
 
     def test_chip_undecided(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert 'data-filter="undecided"' in resp.text
 
     def test_chip_skip(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert 'data-filter="skip"' in resp.text
 
     def test_all_chip_active_by_default(self, app_client: TestClient) -> None:
         """The All chip must carry the 'active' class on initial load."""
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         # Quick check: the active chip appears before other chips
         assert 'class="chip active" data-filter="all"' in resp.text
 
@@ -155,13 +155,13 @@ class TestSizeSlider:
     source anchors, then verified manually with `uv run python main.py --web`.
     """
 
-    # --- index.html: slider element present in toolbar ---
+    # --- grid.html: slider element present in toolbar ---
     def test_grid_home_has_size_slider(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert 'id="size-slider"' in resp.text
 
     def test_grid_home_slider_is_range_input(self, app_client: TestClient) -> None:
-        resp = app_client.get("/")
+        resp = app_client.get("/grid.html")
         assert 'type="range"' in resp.text
 
     # --- grid.js: slider wiring and CSS custom property ---

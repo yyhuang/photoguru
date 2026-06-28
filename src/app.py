@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
 from src.config import Config
+from src.library import LibraryManager
 from src.store import PhotoStore
 from src.thumbnails import ThumbnailCache
 
@@ -40,27 +41,73 @@ class BatchVerdictRequest(BaseModel):
     verdict: VerdictLiteral
 
 
+class OpenLibraryRequest(BaseModel):
+    path: str
+
+
 def create_app(
-    store: PhotoStore,
+    *,
     thumb_dir: str,
     config_path: str,
+    store: PhotoStore | None = None,
+    manager: LibraryManager | None = None,
 ) -> FastAPI:
+    """Build the FastAPI app.
+
+    Two modes:
+      * ``manager=`` — entry-flow mode: `/` is the landing screen, the active
+        library is switched at runtime via ``/api/libraries/open``, and all
+        photo routes operate on ``manager.active_store``.
+      * ``store=`` — legacy single-library mode (used by older tests): the
+        photo routes operate on the fixed ``store``.
+    """
     app = FastAPI(title="PhotoGuru")
     thumb_cache = ThumbnailCache(thumb_dir)
     config = Config(config_path)
+
+    def get_store() -> PhotoStore | None:
+        if manager is not None:
+            return manager.active_store
+        return store
+
+    def require_store() -> PhotoStore:
+        s = get_store()
+        if s is None:
+            raise HTTPException(status_code=409, detail="No active library")
+        return s
+
+    # ------------------------------------------------------------------
+    # Libraries (landing screen) — recents list + open/activate a folder
+    # ------------------------------------------------------------------
+    @app.get("/api/recents")
+    def list_recents() -> list[dict]:  # type: ignore[type-arg]
+        if manager is None:
+            return []
+        return manager.recents_with_progress()
+
+    @app.post("/api/libraries/open")
+    def open_library(body: OpenLibraryRequest) -> dict:  # type: ignore[type-arg]
+        if manager is None:
+            raise HTTPException(status_code=409, detail="Library switching not enabled")
+        try:
+            result = manager.open(body.path)
+        except FileNotFoundError:
+            raise HTTPException(status_code=404, detail=f"Folder not found: {body.path}")
+        return {"ok": True, **result}
 
     # ------------------------------------------------------------------
     # Photo list
     # ------------------------------------------------------------------
     @app.get("/api/photos")
     def list_photos() -> list[dict]:  # type: ignore[type-arg]
-        return store.list_photos()
+        return require_store().list_photos()
 
     # ------------------------------------------------------------------
     # Verdict (single photo)
     # ------------------------------------------------------------------
     @app.post("/api/photos/{photo_id}/verdict")
     def set_verdict(photo_id: int, body: VerdictRequest) -> dict:  # type: ignore[type-arg]
+        store = require_store()
         photo = store.get_photo(photo_id)
         if photo is None:
             raise HTTPException(status_code=404, detail="Photo not found")
@@ -73,7 +120,7 @@ def create_app(
     @app.post("/api/photos/verdict")
     def set_verdicts(body: BatchVerdictRequest) -> dict:  # type: ignore[type-arg]
         try:
-            store.set_verdicts(body.ids, body.verdict)
+            require_store().set_verdicts(body.ids, body.verdict)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
         return {"ok": True, "ids": body.ids, "verdict": body.verdict}
@@ -83,7 +130,7 @@ def create_app(
     # ------------------------------------------------------------------
     @app.post("/api/undo")
     def undo() -> dict:  # type: ignore[type-arg]
-        result = store.undo()
+        result = require_store().undo()
         if result is None:
             raise HTTPException(status_code=404, detail="Undo stack empty")
         return result
@@ -93,7 +140,7 @@ def create_app(
     # ------------------------------------------------------------------
     @app.get("/api/stats")
     def stats() -> dict:  # type: ignore[type-arg]
-        return store.get_stats()
+        return require_store().get_stats()
 
     # ------------------------------------------------------------------
     # Config / keymap
@@ -107,7 +154,7 @@ def create_app(
     # ------------------------------------------------------------------
     @app.get("/api/photos/{photo_id}/thumb")
     def get_thumb(photo_id: int) -> FileResponse:
-        photo = store.get_photo(photo_id)
+        photo = require_store().get_photo(photo_id)
         if photo is None:
             raise HTTPException(status_code=404, detail="Photo not found")
         src = Path(photo["path"])
@@ -118,7 +165,7 @@ def create_app(
 
     @app.get("/api/photos/{photo_id}/full")
     def get_full(photo_id: int) -> FileResponse:
-        photo = store.get_photo(photo_id)
+        photo = require_store().get_photo(photo_id)
         if photo is None:
             raise HTTPException(status_code=404, detail="Photo not found")
         src = Path(photo["path"])

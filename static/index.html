@@ -3,46 +3,41 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PhotoGuru</title>
+  <title>PhotoGuru — Projects</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div id="app">
+<div id="app" class="landing-app">
 
-  <!-- Top bar: title, progress, tally -->
   <header id="topbar">
     <div id="topbar-left">
       <span id="app-title">PhotoGuru</span>
-      <span id="progress">0 / 0 reviewed</span>
-    </div>
-    <div id="tally">
-      <span class="tally-keep"  id="tally-keep">Keep 0</span>
-      <span class="tally-del"   id="tally-del">Delete 0</span>
-      <span class="tally-undec" id="tally-undec">Undecided 0</span>
+      <span id="landing-subtitle">Choose a culling project</span>
     </div>
   </header>
 
-  <!-- Toolbar: filter chips on the left; size slider on the right -->
-  <div id="toolbar">
-    <div id="filter-chips">
-      <button class="chip active" data-filter="all">All</button>
-      <button class="chip" data-filter="keep">Keep</button>
-      <button class="chip" data-filter="delete">Delete</button>
-      <button class="chip" data-filter="undecided">Undecided</button>
-      <button class="chip" data-filter="skip">Skip</button>
-    </div>
-    <div id="size-slider-wrap">
-      <label for="size-slider" id="size-slider-label">Size</label>
-      <input type="range" id="size-slider" min="90" max="280" step="10" value="140">
-    </div>
-  </div>
+  <main id="landing">
 
-  <!-- Grid contact sheet -->
-  <main id="grid-wrap">
-    <div id="grid"></div>
+    <!-- Open a new folder as a culling project -->
+    <section id="open-new">
+      <h2>Open a folder</h2>
+      <div id="open-row">
+        <input id="folder-path" type="text" placeholder="/path/to/photos" autocomplete="off">
+        <button id="open-folder-btn">Open folder…</button>
+      </div>
+      <div id="open-error" class="hidden"></div>
+    </section>
+
+    <!-- Recent projects -->
+    <section id="recents">
+      <h2>Recent projects</h2>
+      <ul id="recents-list"></ul>
+      <div id="recents-empty" class="hidden">No projects yet — open a folder to start culling.</div>
+    </section>
+
   </main>
 
 </div>
-<script src="/grid.js"></script>
+<script src="/landing.js"></script>
 </body>
 </html>

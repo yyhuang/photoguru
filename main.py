@@ -1,8 +1,11 @@
 """PhotoGuru entry point.
 
+The app always opens on the **landing screen** (the project picker) — no folder
+is scanned at boot. Pick or open a folder there to start culling.
+
 Usage:
-    uv run python main.py                          # scan default folder, open pywebview window
-    uv run python main.py /path/to/photos          # scan specified folder
+    uv run python main.py                          # landing screen, pywebview window
+    uv run python main.py /path/to/photos          # pre-open that folder (power-user shortcut)
     uv run python main.py --web                    # web mode: print URL, skip pywebview
     PHOTOGURU_FOLDER=/path/to/photos uv run python main.py
 """
@@ -18,13 +21,11 @@ import time
 import uvicorn
 
 from src.app import create_app
-from src.source import LocalFolderSource
-from src.store import PhotoStore
+from src.library import LibraryManager
 
-DEFAULT_FOLDER = "/Users/yyhuang/Downloads/2024.07.01.SummerCamp0"
-CONFIG_PATH = os.path.expanduser("~/.photoguru/config.json")
-DB_PATH = os.path.expanduser("~/.photoguru/photoguru.db")
-THUMB_DIR = os.path.expanduser("~/.photoguru/thumbs")
+APP_DIR = os.path.expanduser("~/.photoguru")
+CONFIG_PATH = os.path.join(APP_DIR, "config.json")
+THUMB_DIR = os.path.join(APP_DIR, "thumbs")
 HOST = "127.0.0.1"
 
 
@@ -32,16 +33,6 @@ def find_free_port() -> int:
     with socket.socket() as s:
         s.bind((HOST, 0))
         return s.getsockname()[1]
-
-
-def ingest(folder: str, store: PhotoStore) -> int:
-    """Scan folder and upsert photos into the store. Returns count."""
-    source = LocalFolderSource(folder)
-    count = 0
-    for record in source.scan():
-        store.upsert_photo(record)
-        count += 1
-    return count
 
 
 def wait_for_server(host: str, port: int, timeout: float = 10.0) -> None:
@@ -60,8 +51,8 @@ def main() -> None:
     parser.add_argument(
         "folder",
         nargs="?",
-        default=os.environ.get("PHOTOGURU_FOLDER", DEFAULT_FOLDER),
-        help="Folder of photos to cull",
+        default=os.environ.get("PHOTOGURU_FOLDER"),
+        help="Optional: pre-open this folder as the active library (skips picking it on the landing screen)",
     )
     parser.add_argument(
         "--web",
@@ -76,23 +67,26 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    folder = args.folder
-    if not os.path.isdir(folder):
-        print(f"Error: folder not found: {folder}", file=sys.stderr)
-        sys.exit(1)
-
     # Ensure data dirs exist
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    os.makedirs(APP_DIR, exist_ok=True)
     os.makedirs(THUMB_DIR, exist_ok=True)
 
-    # Set up store + ingest
-    store = PhotoStore(DB_PATH)
-    print(f"Scanning {folder} …", flush=True)
-    count = ingest(folder, store)
-    print(f"Ingested {count} photos into {DB_PATH}", flush=True)
+    # The manager owns the active library; the app always lands on the project
+    # picker first. Per-folder DBs live under ~/.photoguru/libraries/.
+    manager = LibraryManager(app_dir=APP_DIR, thumb_dir=THUMB_DIR)
 
-    # Create FastAPI app
-    app = create_app(store=store, thumb_dir=THUMB_DIR, config_path=CONFIG_PATH)
+    # Power-user shortcut: a folder passed on the CLI is pre-opened (scanned,
+    # added to recents, made active) so it's ready to enter from the landing list.
+    if args.folder:
+        if not os.path.isdir(args.folder):
+            print(f"Error: folder not found: {args.folder}", file=sys.stderr)
+            sys.exit(1)
+        print(f"Scanning {args.folder} …", flush=True)
+        result = manager.open(args.folder)
+        print(f"Pre-opened {result['count']} photos from {result['path']}", flush=True)
+
+    # Create FastAPI app (manager mode: `/` is the landing screen)
+    app = create_app(manager=manager, thumb_dir=THUMB_DIR, config_path=CONFIG_PATH)
 
     port = args.port if args.port else find_free_port()
     url = f"http://{HOST}:{port}"
