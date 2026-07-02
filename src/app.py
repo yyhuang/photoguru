@@ -7,6 +7,7 @@ then calls create_app() to get the ASGI app.
 from __future__ import annotations
 
 import mimetypes
+import os
 from pathlib import Path
 from typing import Callable, Literal
 
@@ -110,6 +111,18 @@ def create_app(
         except FileNotFoundError:
             raise HTTPException(status_code=404, detail=f"Folder not found: {body.path}")
         return {"ok": True, **result}
+
+    @app.get("/api/library")
+    def active_library() -> dict:  # type: ignore[type-arg]
+        """The active library's folder path (shown in the grid topbar).
+
+        409 when no library is open — including legacy ``store=`` mode,
+        which has no folder concept.
+        """
+        if manager is None or manager.active_path is None:
+            raise HTTPException(status_code=409, detail="No active library")
+        path = manager.active_path
+        return {"path": path, "name": os.path.basename(path.rstrip(os.sep))}
 
     # ------------------------------------------------------------------
     # Photo list

@@ -81,6 +81,18 @@ html, body {
   color: var(--text-muted);
 }
 
+/* Active library folder path (grid topbar) — muted, ellipsized */
+#library-path {
+  font-size: 13px;
+  color: var(--text-muted);
+  max-width: 32ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;       /* ellipsis on the left — the folder *name* end stays visible */
+  text-align: left;
+}
+
 #tally {
   display: flex;
   gap: 16px;
@@ -622,4 +634,30 @@ html, body {
   color: var(--text-muted);
   font-size: 13px;
   padding: 8px 0;
+}
+
+/* ── Export feedback toast ───────────────────────────────────── */
+/* Bottom-center pill; grid.js toggles .show (sticky while an export
+   is in flight, auto-hide 4s after completion). */
+#toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translate(-50%, 12px);
+  background: #262626;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 13px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  z-index: 1000;
+}
+
+#toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }

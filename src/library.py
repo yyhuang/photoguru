@@ -137,6 +137,11 @@ class LibraryManager:
         """The currently-open library's store, or None when on the landing screen."""
         return self._active
 
+    @property
+    def active_path(self) -> str | None:
+        """The currently-open library's folder path, or None when on the landing screen."""
+        return self._active_path
+
     def open(self, folder: str) -> dict[str, Any]:
         """Activate ``folder`` as the live library: scan, ingest, record in recents.
 

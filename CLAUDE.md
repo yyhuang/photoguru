@@ -5,6 +5,18 @@ A cross-platform (Mac/Windows) photo **culling** tool. Goal: bring back
 Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull.md`.
 
 ## Status (2026-07-02)
+- **Export toast + library path in grid topbar: BUILT 2026-07-02** — see
+  `plan/finished/PLAN-export-toast-and-library-path.md`. Export actions now
+  give feedback via a bottom-center toast (`#toast` in grid.html): sticky
+  "Copying N photos…" while the POST is in flight (action buttons disabled —
+  no double-fire), then "Copied N photos to <dest basename>" / "Moved … to …"
+  / "Moved … to Trash" auto-hiding after 4 s; errors keep the blocking
+  `alert()`. The grid topbar shows the active folder path (`#library-path`,
+  left-ellipsized via CSS RTL trick so the folder-name end stays visible) fed
+  by new `GET /api/library` → `{path, name}` (409 when no library open, incl.
+  legacy `store=` mode); backed by new `LibraryManager.active_path` property.
+  186 tests green, pyright clean, verified end-to-end with Playwright in
+  `--web` mode (incl. collision-suffix re-copy). Committed 2026-07-02.
 - **Export flow BUILT & committed 2026-07-02 (`bfe7b0d`), feel approved** — see
   `plan/finished/PLAN-export-flow.md`. Per-verdict buttons right of the filter
   chips: `keep` view → **Copy N to…**; `delete` view → **Move N to Folder…** +
@@ -67,7 +79,7 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
 - `uv run python main.py --web [--port N]` — browser mode, no window (for testing).
 - `uv run python main.py /path/to/photos` (or `PHOTOGURU_FOLDER`) — power-user
   shortcut: pre-opens that folder as the active library (still lands first).
-- Tests: `uv run python -m pytest` (174 passing). Types: `uv run pyright` (clean).
+- Tests: `uv run python -m pytest` (186 passing). Types: `uv run pyright` (clean).
 
 ## Project invariants (don't break these)
 - **Culling never touches photo files.** Files move only via the explicit

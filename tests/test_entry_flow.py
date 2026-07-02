@@ -170,3 +170,33 @@ class TestGridMoved:
         assert resp.status_code == 200
         assert 'id="grid"' in resp.text
         assert 'id="topbar"' in resp.text
+
+
+# ----------------------------------------------------------------------------
+# GET /api/library — the active library's folder path (for the grid topbar)
+# ----------------------------------------------------------------------------
+class TestLibraryEndpoint:
+    def test_library_409_before_open(self, manager_client: TestClient) -> None:
+        resp = manager_client.get("/api/library")
+        assert resp.status_code == 409
+
+    def test_library_after_open_returns_path_and_name(
+        self, manager_client: TestClient, photo_dir: Path
+    ) -> None:
+        manager_client.post("/api/libraries/open", json={"path": str(photo_dir)})
+        resp = manager_client.get("/api/library")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["path"] == str(photo_dir)
+        assert data["name"] == photo_dir.name
+
+    def test_library_tracks_switch(
+        self, manager_client: TestClient, photo_dir: Path, tmp_path: Path
+    ) -> None:
+        other = tmp_path / "other-folder"
+        other.mkdir()
+        manager_client.post("/api/libraries/open", json={"path": str(photo_dir)})
+        manager_client.post("/api/libraries/open", json={"path": str(other)})
+        data = manager_client.get("/api/library").json()
+        assert data["path"] == str(other)
+        assert data["name"] == "other-folder"

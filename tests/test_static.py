@@ -311,3 +311,59 @@ class TestVerdictBadges:
         """The red tint overlay must be gone (badge + grayscale replace it)."""
         resp = app_client.get("/style.css")
         assert "rgba(239, 68, 68, 0.35)" not in resp.text
+
+
+class TestExportToast:
+    """Export feedback toast — the user must see that a copy/move/trash ran.
+
+    In-flight the toast shows "Copying N photos…" (sticky); on success it shows
+    "Copied N photos to <dest>" and auto-hides. Errors keep the blocking
+    alert() path. Source anchors, Red phase first; feel verified manually.
+    """
+
+    def test_grid_home_has_toast_element(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.html")
+        assert 'id="toast"' in resp.text
+
+    def test_grid_js_has_show_toast_fn(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "showToast" in resp.text
+
+    def test_grid_js_shows_in_flight_state(self, app_client: TestClient) -> None:
+        """Sticky toast while the POST is in flight ("Copying…" etc.)."""
+        resp = app_client.get("/grid.js")
+        assert "Copying" in resp.text
+
+    def test_grid_js_shows_completion_message(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "Copied" in resp.text
+        assert "Moved" in resp.text
+
+    def test_grid_js_disables_buttons_while_in_flight(self, app_client: TestClient) -> None:
+        """No double-fire: action buttons disabled until the export returns."""
+        resp = app_client.get("/grid.js")
+        assert "setViewActionsEnabled(false)" in resp.text
+
+    def test_css_styles_toast(self, app_client: TestClient) -> None:
+        resp = app_client.get("/style.css")
+        assert "#toast" in resp.text
+
+
+class TestLibraryPathDisplay:
+    """The grid topbar shows which photo folder is open (per-folder libraries).
+
+    grid.js fetches GET /api/library on boot and fills #library-path with the
+    active folder's path; hidden when the fetch fails (legacy mode).
+    """
+
+    def test_grid_home_has_library_path_element(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.html")
+        assert 'id="library-path"' in resp.text
+
+    def test_grid_js_fetches_library(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "/api/library" in resp.text
+
+    def test_css_styles_library_path(self, app_client: TestClient) -> None:
+        resp = app_client.get("/style.css")
+        assert "#library-path" in resp.text

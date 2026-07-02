@@ -371,10 +371,58 @@ async function pickDestFolder() {
   return prompt("Destination folder path:");
 }
 
+// ── Toast (export feedback) ───────────────────────────────────────────────────
+
+/** Auto-hide delay for completion toasts, ms. */
+const TOAST_HIDE_MS = 4000;
+
+/** Pending auto-hide timer id, so a new toast replaces the old cleanly. */
+let _toastTimer = null;
+
+/**
+ * Show the feedback toast.
+ * @param {string} msg
+ * @param {boolean} [sticky] - true → stays until replaced/hidden
+ *   (in-flight state); false → auto-hides after TOAST_HIDE_MS.
+ */
+function showToast(msg, sticky = false) {
+  const $toast = document.getElementById("toast");
+  if (!$toast) return;
+  if (_toastTimer) { clearTimeout(_toastTimer); _toastTimer = null; }
+  $toast.textContent = msg;
+  $toast.classList.add("show");
+  if (!sticky) {
+    _toastTimer = setTimeout(hideToast, TOAST_HIDE_MS);
+  }
+}
+
+/** Hide the toast immediately (used when an error alert takes over). */
+function hideToast() {
+  const $toast = document.getElementById("toast");
+  if (!$toast) return;
+  if (_toastTimer) { clearTimeout(_toastTimer); _toastTimer = null; }
+  $toast.classList.remove("show");
+}
+
+/** "1 photo" / "5 photos" */
+function photoNoun(n) {
+  return n === 1 ? "1 photo" : `${n} photos`;
+}
+
+/** Enable/disable all view-action buttons (no double-fire while in flight). */
+function setViewActionsEnabled(enabled) {
+  document.querySelectorAll("#view-actions .action-btn").forEach(btn => {
+    btn.disabled = !enabled;
+  });
+}
+
 /**
  * Run an export action for the active filter view.
  * copy/move ask for a destination first; trash asks for confirmation
- * (the one destructive action). Then POST /api/export and refresh.
+ * (the one destructive action). While the POST is in flight a sticky
+ * "Copying…" toast shows and the buttons are disabled; success shows a
+ * completion toast ("Copied 41 photos to Vacation"). Errors keep the
+ * blocking alert() path. Then refresh.
  * @param {"copy"|"move"|"trash"} action
  * @param {number} count - photos in scope (for the confirm message)
  */
@@ -391,22 +439,54 @@ async function onViewAction(action, count) {
     if (!confirm(`Move ${count} ${noun} to Trash?`)) return;
   }
 
-  const res = await fetch("/api/export", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, verdict, dest }),
-  });
-  const data = await res.json().catch(() => null);
+  // In-flight feedback: sticky toast + disabled buttons until the POST returns.
+  setViewActionsEnabled(false);
+  if (action === "copy") {
+    showToast(`Copying ${photoNoun(count)}…`, true);
+  } else if (action === "move") {
+    showToast(`Moving ${photoNoun(count)}…`, true);
+  } else {
+    showToast(`Moving ${photoNoun(count)} to Trash…`, true);
+  }
+
+  let res, data;
+  try {
+    res = await fetch("/api/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, verdict, dest }),
+    });
+    data = await res.json().catch(() => null);
+  } catch (err) {
+    hideToast();
+    setViewActionsEnabled(true);
+    alert(`Export failed: ${err}`);
+    return;
+  }
 
   if (!res.ok) {
+    hideToast();
+    setViewActionsEnabled(true);
     alert(`Export failed: ${(data && data.detail) || `HTTP ${res.status}`}`);
     return;
   }
   if (data && !data.ok) {
+    hideToast();
     alert(`Export stopped after ${data.done} file(s): ${data.error}\n(${data.failed})`);
+  } else if (data) {
+    // Completion toast — count is what the server actually did.
+    const destName = dest ? (dest.replace(/[/\\]+$/, "").split(/[/\\]/).pop() || dest) : "";
+    if (action === "copy") {
+      showToast(`Copied ${photoNoun(data.done)} to ${destName}`);
+    } else if (action === "move") {
+      showToast(`Moved ${photoNoun(data.done)} to ${destName}`);
+    } else {
+      showToast(`Moved ${photoNoun(data.done)} to Trash`);
+    }
   }
 
   // Even a partial move/trash changed the library — always refresh.
+  // (renderViewActions inside re-creates the buttons enabled.)
   await refreshAfterExport();
 }
 
@@ -579,6 +659,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   photos = photosData;
   renderTally(stats);
+  renderLibraryPath();
   renderGrid(photos);
   wireInteraction();
   wireFilterChips();
@@ -608,6 +689,26 @@ function scrollToFirstUndecided() {
   if (!first) return;
   const tile = $grid.querySelector(`[data-photo-id="${first.id}"]`);
   if (tile) tile.scrollIntoView({ block: "center" });
+}
+
+/**
+ * Show the active library's folder path in the topbar.
+ * GET /api/library → {path, name}; 409 when no library is open (legacy mode)
+ * → the span simply stays hidden. Full path shown, ellipsized by CSS.
+ */
+async function renderLibraryPath() {
+  const $path = document.getElementById("library-path");
+  if (!$path) return;
+  try {
+    const res = await fetch("/api/library");
+    if (!res.ok) return;
+    const data = await res.json();
+    $path.textContent = data.path;
+    $path.title = data.path;
+    $path.hidden = false;
+  } catch (_) {
+    // No library info — leave the span hidden.
+  }
 }
 
 // ── Tally / progress bar ──────────────────────────────────────────────────────
