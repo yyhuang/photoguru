@@ -4,7 +4,10 @@ A cross-platform (Mac/Windows) photo **culling** tool. Goal: bring back
 *selection* — cull a year's thousands of shots down to a small curated set.
 Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull.md`.
 
-## Status (2026-06-28)
+## Status (2026-07-02)
+- **Entry-flow work lives on branch `entry-flow` (2 commits, NOT merged to `main`).**
+  Pending decisions: (1) merge `entry-flow` → `main`; (2) delete the now-orphaned
+  legacy DB `~/.photoguru/photoguru.db` (~92 KB, superseded by per-folder DBs).
 - **Phase 1 focus-mode: BUILT & committed.** Keyboard-driven fast-elimination UI.
 - **Grid mode steps 1–9 BUILT (all of grid mode complete).** Routing changed by
   entry flow: `GET /` → landing screen; `GET /grid.html` → grid home (contact
