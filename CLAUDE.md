@@ -5,10 +5,20 @@ A cross-platform (Mac/Windows) photo **culling** tool. Goal: bring back
 Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull.md`.
 
 ## Status (2026-07-02)
+- **Export flow BUILT & committed 2026-07-02 (`bfe7b0d`), feel approved** — see
+  `plan/finished/PLAN-export-flow.md`. Per-verdict buttons right of the filter
+  chips: `keep` view → **Copy N to…**; `delete` view → **Move N to Folder…** +
+  **Move N to Trash** (confirm dialog); other views → none. Buttons act on the
+  whole filter view (`POST /api/export` — server re-derives the set by verdict,
+  no photo ids in the request); moved/trashed rows leave the library; collisions
+  suffix Finder-style, never overwrite; export is NOT undoable. New:
+  `src/export.py`, `store.remove_photos()` (undo no-ops on removed ids),
+  `send2trash` dep (injectable `trash_fn` in `create_app` for tests; dest picker
+  reuses the pywebview bridge, `prompt()` fallback in `--web`). Verified
+  end-to-end with Playwright in `--web` mode. **Supersedes `discuss.md`'s
+  quarantine→purge design** (supersession notes added in `discuss.md`).
 - **Entry-flow MERGED to `main` 2026-07-02**; legacy DB `~/.photoguru/photoguru.db`
-  deleted (superseded by per-folder DBs). Next up: **build the export flow**
-  (`plan/PLAN-export-flow.md`) — steps 1–4 are a good Sonnet-subagent fit,
-  step 5 (frontend feel) inline.
+  deleted (superseded by per-folder DBs).
 - **Phase 1 focus-mode: BUILT & committed.** Keyboard-driven fast-elimination UI.
 - **Grid mode steps 1–9 BUILT (all of grid mode complete).** Routing changed by
   entry flow: `GET /` → landing screen; `GET /grid.html` → grid home (contact
@@ -43,22 +53,13 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
   `window.pywebview.api`; `landing.js` uses it when present, falls back to the
   text-input path in browser/`--web` mode. **Not built (deferred):** step 5
   relink-by-`file_hash` for moved folders, step 6 housekeeping.
-- **Export flow DESIGNED 2026-07-02 (not built) — see `plan/PLAN-export-flow.md`.**
-  What happens after labeling: per-verdict action buttons next to the filter
-  chips — `keep` view → **Copy to…**; `delete` view → **Move to Folder…** +
-  **Move to Trash** (`send2trash`); undecided/all/skip → no buttons. Buttons
-  act on the whole filter view (server re-derives the set by verdict);
-  moved/trashed rows leave the library (model 1). **Supersedes the
-  quarantine→purge design in `discuss.md`** — the delete verdict + OS Trash
-  are the two recovery layers; no app-managed quarantine folder. This will be
-  the first phase that touches photo files (explicit actions only; culling
-  itself still never touches files).
 - **Still open in Phase 1:** general focus-mode feel iteration. Known gap: no
   keyboard binding to set `undecided` (keymap has none; not invented — touches
   shared focus keymap; deferred). Grid mode is otherwise feature-complete.
 - **Phase 2 (not started):** auto-detection — blur (OpenCV Laplacian variance),
   burst duplicates (phash + timestamp), screenshots (EXIF/dimension heuristic).
-  Eyes-closed deferred (riskiest). Then quarantine→purge, Google Photos source.
+  Eyes-closed deferred (riskiest). Then Google Photos source. (Quarantine→purge
+  dropped — superseded by the export flow.)
 
 ## Run
 - `uv run python main.py` — native window (pywebview), opens on the **landing
@@ -66,12 +67,14 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
 - `uv run python main.py --web [--port N]` — browser mode, no window (for testing).
 - `uv run python main.py /path/to/photos` (or `PHOTOGURU_FOLDER`) — power-user
   shortcut: pre-opens that folder as the active library (still lands first).
-- Tests: `uv run python -m pytest` (128 passing). Types: `uv run pyright` (clean).
+- Tests: `uv run python -m pytest` (174 passing). Types: `uv run pyright` (clean).
 
 ## Project invariants (don't break these)
-- **Files on disk are NEVER touched in current phases.** Verdicts live only in
-  SQLite. Actual file moves wait for the Phase-3 quarantine→purge flow
-  (quarantine = reversible move; purge = `send2trash` to OS Trash).
+- **Culling never touches photo files.** Files move only via the explicit
+  export actions (Copy to… / Move to Folder… / Move to Trash), which act on
+  the current filter view and remove moved/trashed rows from the library.
+  Copy leaves the library untouched. Never overwrite in a destination —
+  collisions get Finder-style `(1)` suffixes. Export is NOT on the undo stack.
 - **Verdict model:** `keep` / `delete` are the only persisted marks; everything
   else is `undecided`. "Skip" is a **session-only visual badge**, never persisted.
 - **Photo order = filename** (true shoot sequence); `taken_at` is unreliable
@@ -94,13 +97,14 @@ grid arrives). `uv`-managed, pytest, Pyright. TDD is mandatory.
 | `src/store.py` | `PhotoStore` — SQLite CRUD, verdicts, undo stack, filename-ordered list |
 | `src/thumbnails.py` | lazy thumbnail gen, cached by file_hash |
 | `src/config.py` | load/save keymap config |
+| `src/export.py` | copy/move/trash file ops — collision suffixing, missing-file skip, stop-on-error |
 | `src/library.py` | `db_path_for_folder`, `RecentsStore`, `LibraryManager` — per-folder DBs, recents, runtime library switch |
 | `src/app.py` | `create_app()` — FastAPI routes + static mount (`manager=` entry-flow mode / `store=` legacy) |
 | `main.py` | LibraryManager → uvicorn thread → pywebview window (lands first) |
 | `static/index.html` | landing screen (project picker) |
 | `static/landing.js` | landing logic — fetch recents, render rows, open folder → `/grid.html` |
 | `static/grid.html` | grid home page (contact sheet) |
-| `static/grid.js` | grid logic — render, mouse-select, batch-judge, filter, skip |
+| `static/grid.js` | grid logic — render, mouse-select, batch-judge, filter, skip, export actions |
 | `static/focus.html` | focus-mode page (moved from index.html) |
 | `static/app.js` | focus-mode logic (key bindings, cross-fade) |
 | `static/style.css` | shared styles — topbar, focus, grid |
