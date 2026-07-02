@@ -2,7 +2,8 @@
 
 A cross-platform (Mac/Windows) photo **culling** tool. Goal: bring back
 *selection* — cull a year's thousands of shots down to a small curated set.
-Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull.md`.
+Full philosophy + spec: `plan/discuss.md` (moved out of the repo 2026-07-02
+before publishing to GitHub). Roadmap + decisions: `plan/PLAN-photo-cull.md`.
 
 ## Status (2026-07-02)
 - **Export toast + library path in grid topbar: BUILT 2026-07-02** — see
@@ -28,8 +29,8 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
   `src/export.py`, `store.remove_photos()` (undo no-ops on removed ids),
   `send2trash` dep (injectable `trash_fn` in `create_app` for tests; dest picker
   reuses the pywebview bridge, `prompt()` fallback in `--web`). Verified
-  end-to-end with Playwright in `--web` mode. **Supersedes `discuss.md`'s
-  quarantine→purge design** (supersession notes added in `discuss.md`).
+  end-to-end with Playwright in `--web` mode. **Supersedes `plan/discuss.md`'s
+  quarantine→purge design** (supersession notes added in `plan/discuss.md`).
 - **Entry-flow MERGED to `main` 2026-07-02**; legacy DB `~/.photoguru/photoguru.db`
   deleted (superseded by per-folder DBs).
 - **Phase 1 focus-mode: BUILT & committed.** Keyboard-driven fast-elimination UI.

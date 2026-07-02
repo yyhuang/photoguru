@@ -2,28 +2,57 @@ This project is developed with AI assistance.
 
 # PhotoGuru
 
-A fast, keyboard-driven photo culling tool. Point it at a folder of photos,
-then mark each one KEEP or DELETE with arrow keys — one big photo at a time,
-game-like rhythm, fully undoable. **Phase 1: verdicts only — no files are ever
-moved or deleted.**
+A fast, keyboard-driven photo **culling** tool for the photos you already
+have. Point it at a folder of thousands of shots, cull them down to a small
+curated set, then export the keepers — or clear out the rejects.
 
-## Quick Start
+- **Landing screen** — your folders as culling projects, with progress.
+- **Grid mode** — contact sheet with verdict badges. Select with
+  click / shift / ⌘ / drag, judge whole batches with one keystroke, filter by
+  verdict.
+- **Focus mode** — one big photo at a time, arrow-key rhythm, fully undoable.
+  Double-click any grid tile to dive in; `Esc` returns to the grid.
+- **Export** — from the *keep* view: **Copy to…** a folder; from the *delete*
+  view: **Move to Folder…** or **Move to Trash** (with confirmation).
+
+## The one rule
+
+**Culling never touches your photo files.** Verdicts live in PhotoGuru's own
+database. Files move only when you explicitly use the export actions — and
+even then, nothing in a destination folder is ever overwritten (name
+collisions get Finder-style `(1)` suffixes). Copy leaves your originals
+untouched; Move to Trash uses the system trash, so it's recoverable there.
+
+## Install & Run
+
+Requires [uv](https://docs.astral.sh/uv/) (it manages Python and all
+dependencies for you):
 
 ```bash
-# Scan default folder and open the native desktop window
-uv run python main.py
-
-# Point at a different folder
-uv run python main.py /path/to/your/photos
-
-# Run as a web server only (open http://… in your browser — useful for testing)
-uv run python main.py --web
-
-# Or use an environment variable
-PHOTOGURU_FOLDER=/path/to/photos uv run python main.py
+curl -LsSf https://astral.sh/uv/install.sh | sh   # macOS/Linux
 ```
 
+Then:
+
+```bash
+git clone <this-repo> && cd photoguru
+
+# Open the app (native desktop window, starts on the project picker)
+uv run python main.py
+
+# Optional: pre-open a folder directly
+uv run python main.py /path/to/your/photos
+
+# Web mode: run as a local server only, open the printed URL in a browser
+uv run python main.py --web
+```
+
+Developed and tested on macOS. Windows should work in principle (pywebview
+uses WebView2) but is currently untested.
+
 ## Keyboard Controls (default)
+
+In focus mode — and in grid mode they apply to the current selection:
 
 | Key           | Action                      |
 |---------------|-----------------------------|
@@ -58,20 +87,21 @@ characters like `"k"`.
 
 ## Data
 
-- **Database**: `~/.photoguru/photoguru.db` (SQLite)
+Everything lives under `~/.photoguru/`; your photo folders are read, never
+written to (see The one rule above).
+
+- **Libraries**: one SQLite file per photo folder, in `~/.photoguru/libraries/`
+- **Recent projects**: `~/.photoguru/recents.json`
 - **Thumbnail cache**: `~/.photoguru/thumbs/` (keyed by file hash, never stale)
 - **Config**: `~/.photoguru/config.json`
 
-Verdicts are stored in the DB only — **no files are ever moved or deleted**.
-
-## Running Tests
+## Development
 
 ```bash
-uv run python -m pytest
+uv run python -m pytest    # tests
+uv run pyright             # type checking
 ```
 
-## Type Checking
+## License
 
-```bash
-uv run pyright src/ main.py
-```
+MIT — see [LICENSE](LICENSE).
