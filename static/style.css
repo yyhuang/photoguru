@@ -81,7 +81,7 @@ html, body {
   color: var(--text-muted);
 }
 
-/* Active library folder path (grid topbar) — muted, ellipsized */
+/* Active library folder name (grid topbar) — muted, ellipsized; full path in title */
 #library-path {
   font-size: 13px;
   color: var(--text-muted);
@@ -89,8 +89,6 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  direction: rtl;       /* ellipsis on the left — the folder *name* end stays visible */
-  text-align: left;
 }
 
 #tally {

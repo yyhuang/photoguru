@@ -367,3 +367,10 @@ class TestLibraryPathDisplay:
     def test_css_styles_library_path(self, app_client: TestClient) -> None:
         resp = app_client.get("/style.css")
         assert "#library-path" in resp.text
+
+    def test_grid_js_shows_folder_name_not_full_path(self, app_client: TestClient) -> None:
+        """The topbar shows the folder *name* (like the landing screen);
+        the full path only appears in the hover title."""
+        resp = app_client.get("/grid.js")
+        assert "$path.textContent = data.name" in resp.text
+        assert "$path.title = data.path" in resp.text

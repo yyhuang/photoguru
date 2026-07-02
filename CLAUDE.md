@@ -11,8 +11,9 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
   "Copying N photos…" while the POST is in flight (action buttons disabled —
   no double-fire), then "Copied N photos to <dest basename>" / "Moved … to …"
   / "Moved … to Trash" auto-hiding after 4 s; errors keep the blocking
-  `alert()`. The grid topbar shows the active folder path (`#library-path`,
-  left-ellipsized via CSS RTL trick so the folder-name end stays visible) fed
+  `alert()`. The grid topbar shows the active folder **name** (`#library-path`, same text
+  as the landing screen; full path in the hover title — changed from full path
+  2026-07-02, RTL-ellipsis trick removed) fed
   by new `GET /api/library` → `{path, name}` (409 when no library open, incl.
   legacy `store=` mode); backed by new `LibraryManager.active_path` property.
   186 tests green, pyright clean, verified end-to-end with Playwright in

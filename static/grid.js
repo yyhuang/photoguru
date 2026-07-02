@@ -692,9 +692,10 @@ function scrollToFirstUndecided() {
 }
 
 /**
- * Show the active library's folder path in the topbar.
+ * Show the active library's folder name in the topbar (same text as the
+ * landing screen); the full path lives in the hover title.
  * GET /api/library → {path, name}; 409 when no library is open (legacy mode)
- * → the span simply stays hidden. Full path shown, ellipsized by CSS.
+ * → the span simply stays hidden.
  */
 async function renderLibraryPath() {
   const $path = document.getElementById("library-path");
@@ -703,7 +704,7 @@ async function renderLibraryPath() {
     const res = await fetch("/api/library");
     if (!res.ok) return;
     const data = await res.json();
-    $path.textContent = data.path;
+    $path.textContent = data.name;
     $path.title = data.path;
     $path.hidden = false;
   } catch (_) {
