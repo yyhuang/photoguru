@@ -6,74 +6,32 @@ Full philosophy + spec: `plan/discuss.md` (moved out of the repo 2026-07-02
 before publishing to GitHub). Roadmap + decisions: `plan/PLAN-photo-cull.md`.
 
 ## Status (2026-07-02)
-- **Export toast + library path in grid topbar: BUILT 2026-07-02** — see
-  `plan/finished/PLAN-export-toast-and-library-path.md`. Export actions now
-  give feedback via a bottom-center toast (`#toast` in grid.html): sticky
-  "Copying N photos…" while the POST is in flight (action buttons disabled —
-  no double-fire), then "Copied N photos to <dest basename>" / "Moved … to …"
-  / "Moved … to Trash" auto-hiding after 4 s; errors keep the blocking
-  `alert()`. The grid topbar shows the active folder **name** (`#library-path`, same text
-  as the landing screen; full path in the hover title — changed from full path
-  2026-07-02, RTL-ellipsis trick removed) fed
-  by new `GET /api/library` → `{path, name}` (409 when no library open, incl.
-  legacy `store=` mode); backed by new `LibraryManager.active_path` property.
-  186 tests green, pyright clean, verified end-to-end with Playwright in
-  `--web` mode (incl. collision-suffix re-copy). Committed 2026-07-02.
-- **Export flow BUILT & committed 2026-07-02 (`bfe7b0d`), feel approved** — see
-  `plan/finished/PLAN-export-flow.md`. Per-verdict buttons right of the filter
-  chips: `keep` view → **Copy N to…**; `delete` view → **Move N to Folder…** +
-  **Move N to Trash** (confirm dialog); other views → none. Buttons act on the
-  whole filter view (`POST /api/export` — server re-derives the set by verdict,
-  no photo ids in the request); moved/trashed rows leave the library; collisions
-  suffix Finder-style, never overwrite; export is NOT undoable. New:
-  `src/export.py`, `store.remove_photos()` (undo no-ops on removed ids),
-  `send2trash` dep (injectable `trash_fn` in `create_app` for tests; dest picker
-  reuses the pywebview bridge, `prompt()` fallback in `--web`). Verified
-  end-to-end with Playwright in `--web` mode. **Supersedes `plan/discuss.md`'s
-  quarantine→purge design** (supersession notes added in `plan/discuss.md`).
-- **Entry-flow MERGED to `main` 2026-07-02**; legacy DB `~/.photoguru/photoguru.db`
-  deleted (superseded by per-folder DBs).
-- **Phase 1 focus-mode: BUILT & committed.** Keyboard-driven fast-elimination UI.
-- **Grid mode steps 1–9 BUILT (all of grid mode complete).** Routing changed by
-  entry flow: `GET /` → landing screen; `GET /grid.html` → grid home (contact
-  sheet + verdict badges); `GET /focus.html` → focus mode (still fully
-  functional). Done: batch verdict (one undo group), grid render, mouse selection
-  (click/shift/⌘/drag), keyboard batch-judging, filter chips, session-only skip
-  dot, **grid↔focus navigation** (dblclick tile → `/focus.html?photo=<id>`;
-  `‹ Grid` back-arrow + Esc return to grid; grid scrolls to first undecided on
-  launch), **size/density slider** (range input in toolbar, CSS `--tile-min` var,
-  persisted via `localStorage`), **verdict badge redesign (step 9)**. 128 tests
-  green, pyright clean.
-- **Step 9 verdict badges: BUILT 2026-06-28 (CSS-only).** Color tints replaced by
-  filled corner badges — keep = `✓` in green `#22c55e` circle (photo stays full
-  color); delete = `✕` in red `#ef4444` circle + the thumb recedes
-  (`grayscale(0.8)` + `opacity 0.55`, reject treatment "A"). Both `::after` badges
-  share one geometry block (20px, bottom-right); both `::before` tint overlays
-  removed. Verdict color can no longer blend into warm photos; pile reads
-  "keepers in color vs trash gone gray" at a glance. Tests: `TestVerdictBadges`.
-- **Entry flow steps 1–4 BUILT 2026-06-28.** See `plan/finished/PLAN-entry-flow.md`.
-  Replaces the hardcoded `DEFAULT_FOLDER` boot with a landing screen (`GET /`,
-  always shown first) listing recent folders as culling projects with progress.
-  **One SQLite file per folder** at `~/.photoguru/libraries/<sha256-of-path>.db`
-  (no `photos` schema change), persistence stays continuous/crash-safe (NOT
-  save-on-quit), `recents.json` drives the project list. New: `src/library.py`
-  (`db_path_for_folder`, `RecentsStore`, `LibraryManager` — runtime library
-  switch; `manager.active_store`), `create_app(manager=…)` mode with `/api/recents`
-  + `/api/libraries/open` (photo routes 409 until a library is opened),
-  `static/landing.js` + landing `index.html`, grid moved to `static/grid.html`.
-  `main.py` always lands first; an optional CLI folder arg pre-opens as a
-  power-user shortcut. **Native folder picker BUILT** — pywebview `js_api` bridge
-  (`Api.pick_folder` → `create_file_dialog(FileDialog.FOLDER)`) exposed as
-  `window.pywebview.api`; `landing.js` uses it when present, falls back to the
-  text-input path in browser/`--web` mode. **Not built (deferred):** step 5
+**Phase 1 is feature-complete and settled** (built, approved, committed —
+details live in the linked plans, don't revisit):
+- Focus mode (keyboard fast-elimination) · grid mode incl. verdict badges
+  (`plan/finished/PLAN-grid-mode.md`).
+- Entry flow: landing screen, per-folder DBs, recents, native folder picker
+  (`plan/finished/PLAN-entry-flow.md`). Deferred there: step 5
   relink-by-`file_hash` for moved folders, step 6 housekeeping.
-- **Still open in Phase 1:** general focus-mode feel iteration. Known gap: no
-  keyboard binding to set `undecided` (keymap has none; not invented — touches
-  shared focus keymap; deferred). Grid mode is otherwise feature-complete.
+- Export flow: Copy to… / Move to Folder… / Move to Trash
+  (`plan/finished/PLAN-export-flow.md`) + toast feedback & topbar folder name
+  (`plan/finished/PLAN-export-toast-and-library-path.md`). **Supersedes
+  `plan/discuss.md`'s quarantine→purge design** (notes added there).
+
+**Current state / next:**
+- **Publish-prep done 2026-07-02, NOT yet pushed**: README rewritten +
+  `README.zh-TW.md` (cross-linked), MIT LICENSE, `discuss.md` scrubbed from
+  git history via filter-repo (all hashes changed; file lives privately at
+  `plan/discuss.md`). No git remote yet; `gh` CLI not installed — user will
+  create the GitHub repo (name: `photoguru`) or install gh, then push.
+- **Next planned work: packaging** — `plan/PLAN-packaging.md` (written, not
+  started). PyInstaller `.app`; only app-code change is a frozen-aware
+  `static/` path in `src/app.py`; port + data dirs already shippable.
+- **Still open in Phase 1:** focus-mode feel iteration. Known gap: no keyboard
+  binding to set `undecided` (deliberate — touches shared keymap; deferred).
 - **Phase 2 (not started):** auto-detection — blur (OpenCV Laplacian variance),
-  burst duplicates (phash + timestamp), screenshots (EXIF/dimension heuristic).
-  Eyes-closed deferred (riskiest). Then Google Photos source. (Quarantine→purge
-  dropped — superseded by the export flow.)
+  burst duplicates (phash + timestamp), screenshots (EXIF/dimension heuristic);
+  eyes-closed deferred (riskiest). Then Google Photos source.
 
 ## Run
 - `uv run python main.py` — native window (pywebview), opens on the **landing
@@ -81,7 +39,7 @@ before publishing to GitHub). Roadmap + decisions: `plan/PLAN-photo-cull.md`.
 - `uv run python main.py --web [--port N]` — browser mode, no window (for testing).
 - `uv run python main.py /path/to/photos` (or `PHOTOGURU_FOLDER`) — power-user
   shortcut: pre-opens that folder as the active library (still lands first).
-- Tests: `uv run python -m pytest` (186 passing). Types: `uv run pyright` (clean).
+- Tests: `uv run python -m pytest` (187 passing). Types: `uv run pyright` (clean).
 
 ## Project invariants (don't break these)
 - **Culling never touches photo files.** Files move only via the explicit
