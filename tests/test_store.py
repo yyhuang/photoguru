@@ -242,3 +242,96 @@ class TestPhotoStore:
         assert "file_hash" in p
         assert "width" in p
         assert "height" in p
+
+    def test_remove_photos_deletes_rows(self, photo_dir: Path, tmp_path: Path) -> None:
+        db_path = tmp_path / "test.db"
+        store = PhotoStore(str(db_path))
+        source = LocalFolderSource(str(photo_dir))
+        for r in source.scan():
+            store.upsert_photo(r)
+        photos = store.list_photos()
+        id1, id2 = photos[0]["id"], photos[1]["id"]
+
+        store.remove_photos([id1, id2])
+
+        remaining_ids = {p["id"] for p in store.list_photos()}
+        assert id1 not in remaining_ids
+        assert id2 not in remaining_ids
+        assert len(remaining_ids) == 2
+
+    def test_remove_photos_reflected_in_stats(self, photo_dir: Path, tmp_path: Path) -> None:
+        db_path = tmp_path / "test.db"
+        store = PhotoStore(str(db_path))
+        source = LocalFolderSource(str(photo_dir))
+        for r in source.scan():
+            store.upsert_photo(r)
+        photos = store.list_photos()
+        store.set_verdict(photos[0]["id"], "keep")
+
+        store.remove_photos([photos[0]["id"]])
+
+        stats = store.get_stats()
+        assert stats["total"] == 3
+        assert stats["keep"] == 0
+
+    def test_remove_photos_empty_list_is_noop(self, photo_dir: Path, tmp_path: Path) -> None:
+        db_path = tmp_path / "test.db"
+        store = PhotoStore(str(db_path))
+        source = LocalFolderSource(str(photo_dir))
+        for r in source.scan():
+            store.upsert_photo(r)
+        before = len(store.list_photos())
+        store.remove_photos([])
+        assert len(store.list_photos()) == before
+
+    def test_remove_photos_unknown_id_is_noop(self, photo_dir: Path, tmp_path: Path) -> None:
+        db_path = tmp_path / "test.db"
+        store = PhotoStore(str(db_path))
+        source = LocalFolderSource(str(photo_dir))
+        for r in source.scan():
+            store.upsert_photo(r)
+        before = len(store.list_photos())
+        store.remove_photos([999999])
+        assert len(store.list_photos()) == before
+
+    def test_undo_no_ops_safely_when_photo_removed(self, photo_dir: Path, tmp_path: Path) -> None:
+        """Set a verdict, remove the photo, then undo — must not crash, and
+        must not resurrect the removed row."""
+        db_path = tmp_path / "test.db"
+        store = PhotoStore(str(db_path))
+        source = LocalFolderSource(str(photo_dir))
+        for r in source.scan():
+            store.upsert_photo(r)
+        photos = store.list_photos()
+        photo_id = photos[0]["id"]
+
+        store.set_verdict(photo_id, "keep")
+        store.remove_photos([photo_id])
+
+        result = store.undo()  # must not raise
+        assert result is not None
+        # The removed photo's change is skipped — no-op, not resurrected
+        assert store.get_photo(photo_id) is None
+        assert all(c["photo_id"] != photo_id for c in result["changes"])
+
+    def test_undo_group_no_ops_only_for_removed_member(self, photo_dir: Path, tmp_path: Path) -> None:
+        """A batch undo group where one photo was removed after the verdict:
+        the surviving photo still reverts correctly; the removed one is
+        skipped without crashing."""
+        db_path = tmp_path / "test.db"
+        store = PhotoStore(str(db_path))
+        source = LocalFolderSource(str(photo_dir))
+        for r in source.scan():
+            store.upsert_photo(r)
+        photos = store.list_photos()
+        id1, id2 = photos[0]["id"], photos[1]["id"]
+
+        store.set_verdicts([id1, id2], "keep")
+        store.remove_photos([id1])
+
+        result = store.undo()
+        assert result is not None
+        changes = {c["photo_id"]: c["verdict"] for c in result["changes"]}
+        assert id1 not in changes
+        assert changes[id2] == "undecided"
+        assert store.get_photo(id2) is not None and store.get_photo(id2)["verdict"] == "undecided"  # type: ignore[index]

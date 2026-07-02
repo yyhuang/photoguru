@@ -300,6 +300,138 @@ function skipSelection() {
   applyFilter();
 }
 
+// ── View actions (export flow) ────────────────────────────────────────────────
+//
+// Per-verdict buttons rendered right of the filter chips, contextual to the
+// active chip (PLAN-export-flow.md):
+//   keep   → "Copy N to…"
+//   delete → "Move N to Folder…"  +  "Move N to Trash"
+//   all / undecided / skip → no buttons (divider hidden too)
+// Buttons act on the whole filter view; the server re-derives the set by
+// verdict, so no photo ids are ever sent.
+
+/** Count photos currently carrying `verdict` (from the loaded photos[]). */
+function verdictCount(verdict) {
+  return photos.filter(p => p.verdict === verdict).length;
+}
+
+/**
+ * Build one action button.
+ * @param {string} label - full label incl. count, e.g. "Copy 41 to…"
+ * @param {"copy"|"move"|"trash"} action
+ * @param {number} count - photos in scope; button disabled at 0
+ * @param {boolean} [danger] - destructive styling (trash)
+ */
+function makeActionButton(label, action, count, danger = false) {
+  const btn = document.createElement("button");
+  btn.className = danger ? "action-btn danger" : "action-btn";
+  btn.dataset.action = action;
+  btn.textContent = label;
+  btn.disabled = count === 0;
+  btn.addEventListener("click", () => onViewAction(action, count));
+  return btn;
+}
+
+/**
+ * Render the buttons for the active chip (called on boot, on chip change,
+ * and whenever counts may have changed — judge / undo / export).
+ */
+function renderViewActions() {
+  const wrap = document.getElementById("view-actions");
+  const divider = document.getElementById("view-actions-divider");
+  if (!wrap) return;
+
+  wrap.innerHTML = "";
+  if (activeFilter === "keep") {
+    const n = verdictCount("keep");
+    wrap.appendChild(makeActionButton(`Copy ${n} to…`, "copy", n));
+  } else if (activeFilter === "delete") {
+    const n = verdictCount("delete");
+    wrap.appendChild(makeActionButton(`Move ${n} to Folder…`, "move", n));
+    wrap.appendChild(makeActionButton(`Move ${n} to Trash`, "trash", n, true));
+  }
+  if (divider) divider.hidden = wrap.childElementCount === 0;
+}
+
+/**
+ * Ask the user for a destination folder.
+ * Native window: pywebview js_api bridge (same as landing.js). Browser/--web
+ * fallback: text prompt for an absolute path. Returns null if cancelled.
+ * @returns {Promise<string|null>}
+ */
+async function pickDestFolder() {
+  const api = window.pywebview && window.pywebview.api;
+  if (api && api.pick_folder) {
+    try {
+      return await api.pick_folder();
+    } catch (_) {
+      return null;
+    }
+  }
+  return prompt("Destination folder path:");
+}
+
+/**
+ * Run an export action for the active filter view.
+ * copy/move ask for a destination first; trash asks for confirmation
+ * (the one destructive action). Then POST /api/export and refresh.
+ * @param {"copy"|"move"|"trash"} action
+ * @param {number} count - photos in scope (for the confirm message)
+ */
+async function onViewAction(action, count) {
+  const verdict = activeFilter; // buttons only exist on "keep" / "delete"
+
+  let dest = null;
+  if (action === "copy" || action === "move") {
+    dest = await pickDestFolder();
+    if (!dest) return; // cancelled
+  }
+  if (action === "trash") {
+    const noun = count === 1 ? "photo" : "photos";
+    if (!confirm(`Move ${count} ${noun} to Trash?`)) return;
+  }
+
+  const res = await fetch("/api/export", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, verdict, dest }),
+  });
+  const data = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    alert(`Export failed: ${(data && data.detail) || `HTTP ${res.status}`}`);
+    return;
+  }
+  if (data && !data.ok) {
+    alert(`Export stopped after ${data.done} file(s): ${data.error}\n(${data.failed})`);
+  }
+
+  // Even a partial move/trash changed the library — always refresh.
+  await refreshAfterExport();
+}
+
+/**
+ * Re-fetch photos + stats and re-render everything after an export.
+ * Moved/trashed photos vanish from the pile; copy leaves it unchanged
+ * (refreshing anyway keeps this one simple code path).
+ */
+async function refreshAfterExport() {
+  const [photosData, stats] = await Promise.all([
+    fetch("/api/photos").then(r => r.json()),
+    fetch("/api/stats").then(r => r.json()),
+  ]);
+  photos = photosData;
+
+  // Selection / anchor may reference removed rows — reset.
+  selectedIds.clear();
+  anchorIndex = -1;
+
+  renderGrid(photos);
+  renderTally(stats);
+  applyFilter();
+  renderViewActions();
+}
+
 // ── Filter ────────────────────────────────────────────────────────────────────
 
 /**
@@ -362,6 +494,9 @@ async function judgeSelection(verdict) {
 
   // Re-apply filter so tiles that no longer match the active chip disappear
   applyFilter();
+
+  // Counts in the view-action labels may have changed
+  renderViewActions();
 }
 
 /**
@@ -386,6 +521,9 @@ async function undoLast() {
 
   // Re-apply filter so tiles that returned to undecided re-appear if needed
   applyFilter();
+
+  // Counts in the view-action labels may have changed
+  renderViewActions();
 }
 
 /**
@@ -445,6 +583,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   wireInteraction();
   wireFilterChips();
   wireSizeSlider();
+  renderViewActions();
 
   // Apply initial filter (default "all" — effectively a no-op, but ensures
   // .hidden is consistent from the start if the default ever changes)
@@ -574,6 +713,7 @@ function wireFilterChips() {
     chip.classList.add("active");
 
     applyFilter();
+    renderViewActions();
   });
 }
 

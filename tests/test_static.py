@@ -187,6 +187,81 @@ class TestSizeSlider:
         assert "--tile-min" in resp.text
 
 
+class TestViewActions:
+    """Export flow step 5 — per-verdict action buttons next to the filter chips.
+
+    Spec: plan/PLAN-export-flow.md. Buttons act on the current filter view;
+    only keep (Copy to…) and delete (Move to Folder… / Move to Trash) views
+    have buttons. Source anchors, Red phase first; feel verified manually.
+    """
+
+    # --- grid.html: actions container + divider, between chips and slider ---
+    def test_grid_home_has_view_actions_container(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.html")
+        assert 'id="view-actions"' in resp.text
+
+    def test_grid_home_has_toolbar_divider(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.html")
+        assert 'id="view-actions-divider"' in resp.text
+
+    def test_divider_sits_between_chips_and_actions(self, app_client: TestClient) -> None:
+        """Chips, then divider, then actions — placement decision #6."""
+        html = app_client.get("/grid.html").text
+        chips = html.index('id="filter-chips"')
+        divider = html.index('id="view-actions-divider"')
+        actions = html.index('id="view-actions"')
+        slider = html.index('id="size-slider-wrap"')
+        assert chips < divider < actions < slider
+
+    # --- grid.js: per-chip buttons with counts ---
+    def test_grid_js_renders_view_actions(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "renderViewActions" in resp.text
+
+    def test_grid_js_copy_button_label(self, app_client: TestClient) -> None:
+        """Counts in labels (decision #7): 'Copy N to…'."""
+        resp = app_client.get("/grid.js")
+        assert "to…" in resp.text
+
+    def test_grid_js_delete_view_button_labels(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "to Folder…" in resp.text
+        assert "to Trash" in resp.text
+
+    def test_grid_js_posts_to_export_api(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "/api/export" in resp.text
+
+    # --- grid.js: trash confirm (decision #8) ---
+    def test_grid_js_trash_requires_confirm(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "confirm(" in resp.text
+        assert "to Trash?" in resp.text
+
+    # --- grid.js: destination picker — pywebview bridge + --web fallback ---
+    def test_grid_js_uses_folder_picker_bridge(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "pick_folder" in resp.text
+
+    def test_grid_js_has_browser_prompt_fallback(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "prompt(" in resp.text
+
+    # --- grid.js: grid + tally + progress refresh after an export ---
+    def test_grid_js_refreshes_after_export(self, app_client: TestClient) -> None:
+        resp = app_client.get("/grid.js")
+        assert "refreshAfterExport" in resp.text
+
+    # --- style.css ---
+    def test_css_styles_view_actions(self, app_client: TestClient) -> None:
+        resp = app_client.get("/style.css")
+        assert "#view-actions" in resp.text
+
+    def test_css_styles_action_buttons(self, app_client: TestClient) -> None:
+        resp = app_client.get("/style.css")
+        assert ".action-btn" in resp.text
+
+
 class TestVerdictBadges:
     """Step 9 — verdict badge redesign (DECIDED 2026-06-27).
 

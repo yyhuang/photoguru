@@ -23,7 +23,7 @@
     </div>
   </header>
 
-  <!-- Toolbar: filter chips on the left; size slider on the right -->
+  <!-- Toolbar: filter chips + per-view export actions on the left; size slider on the right -->
   <div id="toolbar">
     <div id="filter-chips">
       <button class="chip active" data-filter="all">All</button>
@@ -32,6 +32,8 @@
       <button class="chip" data-filter="undecided">Undecided</button>
       <button class="chip" data-filter="skip">Skip</button>
     </div>
+    <span id="view-actions-divider" hidden></span>
+    <div id="view-actions"></div>
     <div id="size-slider-wrap">
       <label for="size-slider" id="size-slider-label">Size</label>
       <input type="range" id="size-slider" min="90" max="280" step="10" value="140">

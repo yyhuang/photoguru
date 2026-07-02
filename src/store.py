@@ -129,7 +129,8 @@ class PhotoStore:
         """Pop the undo stack and revert the previous group.
 
         Returns {"changes": [{photo_id, verdict}, ...]} for the restored group,
-        or None when the stack is empty.
+        or None when the stack is empty. Entries whose photo was since removed
+        (e.g. by an export move/trash) are skipped — no-op, never resurrected.
         """
         if not self._undo_stack:
             return None
@@ -138,12 +139,28 @@ class PhotoStore:
         for entry in group:
             photo_id = entry["photo_id"]
             prev = entry["prev_verdict"]
+            if self.get_photo(photo_id) is None:
+                continue
             self._conn.execute(
                 "UPDATE photos SET verdict = ? WHERE id = ?", (prev, photo_id)
             )
             changes.append({"photo_id": photo_id, "verdict": prev})
         self._conn.commit()
         return {"changes": changes}
+
+    def remove_photos(self, photo_ids: list[int]) -> None:
+        """Delete rows for the given photo ids. Unknown ids and an empty list
+        are silent no-ops.
+
+        Used by the export flow: moved/trashed photos leave the library.
+        """
+        if not photo_ids:
+            return
+        placeholders = ",".join("?" * len(photo_ids))
+        self._conn.execute(
+            f"DELETE FROM photos WHERE id IN ({placeholders})", photo_ids
+        )
+        self._conn.commit()
 
     def get_stats(self) -> dict[str, int]:
         cur = self._conn.execute("""

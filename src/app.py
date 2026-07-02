@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import mimetypes
 from pathlib import Path
-from typing import Literal
+from typing import Callable, Literal
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, field_validator
 
 from src.config import Config
+from src.export import copy_photos, move_photos, trash_photos
 from src.library import LibraryManager
 from src.store import PhotoStore
 from src.thumbnails import ThumbnailCache
@@ -45,12 +46,22 @@ class OpenLibraryRequest(BaseModel):
     path: str
 
 
+ActionLiteral = Literal["copy", "move", "trash"]
+
+
+class ExportRequest(BaseModel):
+    action: ActionLiteral
+    verdict: VerdictLiteral
+    dest: str | None = None
+
+
 def create_app(
     *,
     thumb_dir: str,
     config_path: str,
     store: PhotoStore | None = None,
     manager: LibraryManager | None = None,
+    trash_fn: Callable[[str], None] | None = None,
 ) -> FastAPI:
     """Build the FastAPI app.
 
@@ -60,6 +71,11 @@ def create_app(
         photo routes operate on ``manager.active_store``.
       * ``store=`` — legacy single-library mode (used by older tests): the
         photo routes operate on the fixed ``store``.
+
+    ``trash_fn`` overrides the function used by ``POST /api/export`` for
+    ``action: "trash"`` (defaults to ``send2trash.send2trash`` inside
+    ``src.export.trash_photos``). Tests inject a fake here so the real OS
+    Trash is never touched.
     """
     app = FastAPI(title="PhotoGuru")
     thumb_cache = ThumbnailCache(thumb_dir)
@@ -141,6 +157,56 @@ def create_app(
     @app.get("/api/stats")
     def stats() -> dict:  # type: ignore[type-arg]
         return require_store().get_stats()
+
+    # ------------------------------------------------------------------
+    # Export (copy / move / trash the current filter-view's photos)
+    # ------------------------------------------------------------------
+    @app.post("/api/export")
+    def export_photos(body: ExportRequest) -> dict:  # type: ignore[type-arg]
+        active_store = require_store()
+
+        if body.action in ("copy", "move"):
+            if not body.dest:
+                raise HTTPException(
+                    status_code=400, detail="dest is required for copy/move"
+                )
+            if not Path(body.dest).is_dir():
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"dest is not an existing directory: {body.dest}",
+                )
+
+        # Server-side set derivation — the request never carries photo ids.
+        photos = [p for p in active_store.list_photos() if p["verdict"] == body.verdict]
+        path_to_id = {p["path"]: p["id"] for p in photos}
+        paths = list(path_to_id.keys())
+
+        if body.action == "copy":
+            assert body.dest is not None
+            result = copy_photos(paths, body.dest)
+        elif body.action == "move":
+            assert body.dest is not None
+            result = move_photos(paths, body.dest)
+        else:
+            kwargs = {"trash_fn": trash_fn} if trash_fn is not None else {}
+            result = trash_photos(paths, **kwargs)  # type: ignore[arg-type]
+
+        if body.action in ("move", "trash"):
+            # Rows for files that moved/trashed OR were already missing on
+            # disk are gone either way; files never attempted keep their row.
+            removed_paths = result.succeeded + result.skipped_missing
+            removed_ids = [path_to_id[p] for p in removed_paths]
+            active_store.remove_photos(removed_ids)
+
+        return {
+            "ok": result.failed is None,
+            "action": body.action,
+            "verdict": body.verdict,
+            "done": result.done,
+            "skipped_missing": result.skipped_missing,
+            "failed": result.failed,
+            "error": result.error,
+        }
 
     # ------------------------------------------------------------------
     # Config / keymap

@@ -260,6 +260,53 @@ html, body {
   gap: 6px;
 }
 
+/* Thin divider between the filter chips and the view actions */
+#view-actions-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+/* Per-view export action buttons (contextual to the active chip) */
+#view-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-btn {
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.1s, color 0.1s, border-color 0.1s;
+  white-space: nowrap;
+}
+
+.action-btn:hover:not(:disabled) {
+  background: var(--border);
+}
+
+.action-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Destructive action (Move to Trash) — red accents, hover fills */
+.action-btn.danger {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.5);
+}
+
+.action-btn.danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.12);
+}
+
 /* Size slider — pushed to the right end of the toolbar */
 #size-slider-wrap {
   margin-left: auto;
