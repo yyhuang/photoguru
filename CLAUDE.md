@@ -5,9 +5,10 @@ A cross-platform (Mac/Windows) photo **culling** tool. Goal: bring back
 Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull.md`.
 
 ## Status (2026-07-02)
-- **Entry-flow work lives on branch `entry-flow` (2 commits, NOT merged to `main`).**
-  Pending decisions: (1) merge `entry-flow` → `main`; (2) delete the now-orphaned
-  legacy DB `~/.photoguru/photoguru.db` (~92 KB, superseded by per-folder DBs).
+- **Entry-flow MERGED to `main` 2026-07-02**; legacy DB `~/.photoguru/photoguru.db`
+  deleted (superseded by per-folder DBs). Next up: **build the export flow**
+  (`plan/PLAN-export-flow.md`) — steps 1–4 are a good Sonnet-subagent fit,
+  step 5 (frontend feel) inline.
 - **Phase 1 focus-mode: BUILT & committed.** Keyboard-driven fast-elimination UI.
 - **Grid mode steps 1–9 BUILT (all of grid mode complete).** Routing changed by
   entry flow: `GET /` → landing screen; `GET /grid.html` → grid home (contact
@@ -42,6 +43,16 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
   `window.pywebview.api`; `landing.js` uses it when present, falls back to the
   text-input path in browser/`--web` mode. **Not built (deferred):** step 5
   relink-by-`file_hash` for moved folders, step 6 housekeeping.
+- **Export flow DESIGNED 2026-07-02 (not built) — see `plan/PLAN-export-flow.md`.**
+  What happens after labeling: per-verdict action buttons next to the filter
+  chips — `keep` view → **Copy to…**; `delete` view → **Move to Folder…** +
+  **Move to Trash** (`send2trash`); undecided/all/skip → no buttons. Buttons
+  act on the whole filter view (server re-derives the set by verdict);
+  moved/trashed rows leave the library (model 1). **Supersedes the
+  quarantine→purge design in `discuss.md`** — the delete verdict + OS Trash
+  are the two recovery layers; no app-managed quarantine folder. This will be
+  the first phase that touches photo files (explicit actions only; culling
+  itself still never touches files).
 - **Still open in Phase 1:** general focus-mode feel iteration. Known gap: no
   keyboard binding to set `undecided` (keymap has none; not invented — touches
   shared focus keymap; deferred). Grid mode is otherwise feature-complete.
