@@ -1,5 +1,7 @@
 This project is developed with AI assistance.
 
+English | [繁體中文](README.zh-TW.md)
+
 # PhotoGuru
 
 A fast, keyboard-driven photo **culling** tool for the photos you already
