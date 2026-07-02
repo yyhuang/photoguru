@@ -18,7 +18,7 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
   dot, **grid↔focus navigation** (dblclick tile → `/focus.html?photo=<id>`;
   `‹ Grid` back-arrow + Esc return to grid; grid scrolls to first undecided on
   launch), **size/density slider** (range input in toolbar, CSS `--tile-min` var,
-  persisted via `localStorage`), **verdict badge redesign (step 9)**. 126 tests
+  persisted via `localStorage`), **verdict badge redesign (step 9)**. 128 tests
   green, pyright clean.
 - **Step 9 verdict badges: BUILT 2026-06-28 (CSS-only).** Color tints replaced by
   filled corner badges — keep = `✓` in green `#22c55e` circle (photo stays full
@@ -27,7 +27,7 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
   share one geometry block (20px, bottom-right); both `::before` tint overlays
   removed. Verdict color can no longer blend into warm photos; pile reads
   "keepers in color vs trash gone gray" at a glance. Tests: `TestVerdictBadges`.
-- **Entry flow steps 1–4 BUILT 2026-06-28.** See `plan/PLAN-entry-flow.md`.
+- **Entry flow steps 1–4 BUILT 2026-06-28.** See `plan/finished/PLAN-entry-flow.md`.
   Replaces the hardcoded `DEFAULT_FOLDER` boot with a landing screen (`GET /`,
   always shown first) listing recent folders as culling projects with progress.
   **One SQLite file per folder** at `~/.photoguru/libraries/<sha256-of-path>.db`
@@ -66,7 +66,7 @@ Full philosophy + spec: `discuss.md`. Roadmap + decisions: `plan/PLAN-photo-cull
 - `uv run python main.py --web [--port N]` — browser mode, no window (for testing).
 - `uv run python main.py /path/to/photos` (or `PHOTOGURU_FOLDER`) — power-user
   shortcut: pre-opens that folder as the active library (still lands first).
-- Tests: `uv run python -m pytest` (126 passing). Types: `uv run pyright` (clean).
+- Tests: `uv run python -m pytest` (128 passing). Types: `uv run pyright` (clean).
 
 ## Project invariants (don't break these)
 - **Files on disk are NEVER touched in current phases.** Verdicts live only in
